@@ -171,6 +171,7 @@ function Test-RegistryProduct {
 Step "Pre-requisitos"
 
 Require-File $MsiPath "MSI do NotebookAI"
+$MsiPath = [System.IO.Path]::GetFullPath($MsiPath).Replace('/', '\')
 
 Write-Host "MSI:"
 Write-Host "  $MsiPath"

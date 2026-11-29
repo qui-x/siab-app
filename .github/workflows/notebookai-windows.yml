@@ -47,7 +47,7 @@ jobs:
           }
       - name: Instalar, validar funcionamento e desinstalar
         shell: pwsh
-        run: ./notebookai/packaging/Test-Msi.ps1 -MsiPath "${{ github.workspace }}/notebookai/packaging/output/NotebookAI-0.3.1-x64.msi"
+        run: ./notebookai/packaging/Test-Msi.ps1 -MsiPath (Join-Path $env:GITHUB_WORKSPACE 'notebookai\packaging\output\NotebookAI-0.3.1-x64.msi')
       - uses: actions/upload-artifact@v4
         if: always()
         with:
