@@ -1,5 +1,10 @@
 name: Build EXE, MSI, AppImage e APK
-on: [workflow_dispatch, push]
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - 'notebookai/**'
+      - '.github/workflows/notebookai-windows.yml'
 jobs:
   windows:
     runs-on: windows-latest
