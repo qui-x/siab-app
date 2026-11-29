@@ -282,6 +282,16 @@ if (-not @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue).Count) {
 }
 Write-Host 'Agent continua ativo apos a GUI encerrar: OK'
 
+# O supervisor deve recuperar o Agent mesmo sem reabrir a interface.
+@(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue) | Stop-Process -Force
+$restartDeadline = (Get-Date).AddSeconds(30)
+do {
+    Start-Sleep -Seconds 1
+    $restarted = @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue)
+} while (-not $restarted.Count -and (Get-Date) -lt $restartDeadline)
+if (-not $restarted.Count) { throw 'Supervisor nao reiniciou o Agent apos encerramento, sem abrir a GUI.' }
+Write-Host 'Agent reiniciado em segundo plano sem abrir a janela: OK'
+
 Write-Host "Executavel:"
 Write-Host "  $agentExe" -ForegroundColor Green
 
