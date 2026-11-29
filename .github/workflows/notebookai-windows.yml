@@ -55,3 +55,9 @@ jobs:
           path: notebookai/packaging/output/*.msi
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: NotebookAI-install-logs
+          path: notebookai/packaging/.work/msi-test/*.log
+          if-no-files-found: ignore

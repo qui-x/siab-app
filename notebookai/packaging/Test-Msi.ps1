@@ -219,11 +219,11 @@ $msiexec = Join-Path $env:SystemRoot "System32\msiexec.exe"
 
 $installArgs = @(
     "/i",
-    $MsiPath,
+    ('"' + $MsiPath + '"'),
     "/qn",
     "/norestart",
     "/l*v",
-    (Join-Path $TestRoot "install.log")
+    ('"' + (Join-Path $TestRoot "install.log") + '"')
 )
 
 $installProcess = Start-Process `
@@ -580,7 +580,7 @@ $uninstallArgs = @(
     "/qn",
     "/norestart",
     "/l*v",
-    (Join-Path $TestRoot "uninstall.log")
+    ('"' + (Join-Path $TestRoot "uninstall.log") + '"')
 )
 
 $uninstallProcess = Start-Process `
