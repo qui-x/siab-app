@@ -270,7 +270,11 @@ Write-Host "Agent ativo apos instalar: $($background.Count) processo(s)"
 
 # Simula fechar a janela e reabrir o aplicativo depois de uma interrupcao da coleta.
 $background | Stop-Process -Force
-$launcherCheck = Start-Process -FilePath $guiExe -ArgumentList '--background-start' -Wait -PassThru
+$launcherCheck = Start-Process -FilePath $guiExe -ArgumentList '--background-start' -PassThru
+if (-not $launcherCheck.WaitForExit(15000)) {
+    $launcherCheck.Kill()
+    throw 'Lancador nao terminou em 15 segundos.'
+}
 if ($launcherCheck.ExitCode -ne 0) { throw "GUI nao reiniciou a coleta: $($launcherCheck.ExitCode)" }
 Start-Sleep -Seconds 2
 if (-not @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue).Count) {
