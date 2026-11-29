@@ -248,6 +248,24 @@ $agentExe = Join-Path $InstallRoot "NotebookAIAgent.exe"
 
 Require-File $agentExe "NotebookAIAgent.exe instalado"
 
+$guiExe = Join-Path $InstallRoot "GUI\NotebookAI.exe"
+Require-File $guiExe "NotebookAI.exe instalado"
+$launcher = Join-Path $InstallRoot "scripts\Start-Background.vbs"
+Require-File $launcher "inicializador em segundo plano"
+$autoRun = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'NotebookAI' -ErrorAction Stop).NotebookAI
+if ($autoRun -notlike '*Start-Background.vbs*') { throw 'Inicio automatico nao foi registrado pelo MSI.' }
+$testGui = Start-Process -FilePath $guiExe -ArgumentList '--selftest' -Wait -PassThru
+if ($testGui.ExitCode -ne 0) { throw "GUI --selftest falhou: $($testGui.ExitCode)" }
+
+$backgroundDeadline = (Get-Date).AddSeconds(25)
+do {
+    $background = @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue)
+    if ($background.Count) { break }
+    Start-Sleep -Seconds 1
+} while ((Get-Date) -lt $backgroundDeadline)
+if (-not $background.Count) { throw 'Instalacao nao iniciou o Agent em segundo plano.' }
+Write-Host "Agent ativo apos instalar: $($background.Count) processo(s)"
+
 Write-Host "Executavel:"
 Write-Host "  $agentExe" -ForegroundColor Green
 
@@ -258,6 +276,13 @@ $lhmExe = Join-Path $lhmRoot "LibreHardwareMonitor.exe"
 
 if (Test-Path -LiteralPath $lhmExe -PathType Leaf) {
     Write-Host "LibreHardwareMonitor.exe: OK" -ForegroundColor Green
+    $lhmDeadline = (Get-Date).AddSeconds(25)
+    do {
+        $lhmProcess = @(Get-Process LibreHardwareMonitor -ErrorAction SilentlyContinue)
+        if ($lhmProcess.Count) { break }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $lhmDeadline)
+    if (-not $lhmProcess.Count) { throw 'LHM nao iniciou automaticamente apos instalar.' }
 }
 else {
     Write-Warning "LibreHardwareMonitor.exe nao foi encontrado em:"
@@ -598,6 +623,10 @@ $remainingProduct = Get-InstalledProductCode "NotebookAI"
 
 if ($null -ne $remainingProduct) {
     throw "NotebookAI ainda aparece como instalado: $remainingProduct"
+}
+
+if (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'NotebookAI' -ErrorAction SilentlyContinue) {
+    throw 'Inicio automatico permanece apos desinstalacao.'
 }
 
 Write-Host "Registro de produto removido: OK" -ForegroundColor Green

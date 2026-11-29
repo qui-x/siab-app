@@ -28,6 +28,7 @@ jobs:
         working-directory: notebookai
         shell: pwsh
         run: |
+          python -m pip install -r requirements.txt -r requirements-gui.txt
           $env:PYTHONPATH = (Get-Location).Path
           python tests/test_gui.py
       - name: Construir MSI incluindo o LibreHardwareMonitor
@@ -44,6 +45,9 @@ jobs:
             if (-not (Test-Path $file)) { throw "Arquivo ausente: $file" }
             Write-Host "$file $((Get-FileHash $file -Algorithm SHA256).Hash)"
           }
+      - name: Instalar, validar funcionamento e desinstalar
+        shell: pwsh
+        run: ./notebookai/packaging/Test-Msi.ps1 -MsiPath "${{ github.workspace }}/notebookai/packaging/output/NotebookAI-0.3.1-x64.msi"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
