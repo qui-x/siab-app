@@ -228,7 +228,7 @@
         ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLFOLDER]scripts\pre-remove.cmd&quot; stop&quot;" />
 
     <CustomAction Id="StartBackgroundNow" Directory="INSTALLFOLDER"
-        Execute="immediate" Impersonate="yes" Return="ignore"
+        Execute="immediate" Impersonate="yes" Return="asyncNoWait"
         ExeCommand="&quot;[SystemFolder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;" />
 
     <CustomAction Id="ConfigureLhmLocal" Directory="INSTALLFOLDER"
