@@ -291,13 +291,20 @@ if (Test-Path -LiteralPath $lhmExe -PathType Leaf) {
     if (-not $lhmProcess.Count) { throw 'LHM nao iniciou automaticamente apos instalar.' }
     $httpDeadline = (Get-Date).AddSeconds(30)
     $httpReady = $false
+    $httpFailure = ''
     do {
         try {
-            $answer = Invoke-WebRequest -Uri 'http://127.0.0.1:8085/data.json' -TimeoutSec 3 -UseBasicParsing
+            $answer = Invoke-WebRequest -Uri 'http://127.0.0.1:8085/data.json' -TimeoutSec 3 -UseBasicParsing -NoProxy
             $httpReady = $answer.StatusCode -eq 200 -and $answer.Content.Length -gt 0
-        } catch { Start-Sleep -Seconds 2 }
+            if (-not $httpReady) { $httpFailure = "HTTP $($answer.StatusCode), $($answer.Content.Length) bytes" }
+        } catch { $httpFailure = $_.Exception.Message; Start-Sleep -Seconds 2 }
     } while (-not $httpReady -and (Get-Date) -lt $httpDeadline)
-    if (-not $httpReady) { throw 'LHM abriu, mas o servidor local 127.0.0.1:8085 nao respondeu.' }
+    if (-not $httpReady) {
+        Write-Host "Ultima resposta: $httpFailure"
+        Get-NetTCPConnection -LocalPort 8085 -ErrorAction SilentlyContinue | Format-Table -AutoSize
+        & netsh http show servicestate | Select-String '8085' -Context 1,1
+        throw 'LHM abriu, mas o servidor local 127.0.0.1:8085 nao respondeu.'
+    }
 }
 else {
     Write-Warning "LibreHardwareMonitor.exe nao foi encontrado em:"

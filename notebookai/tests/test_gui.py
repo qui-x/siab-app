@@ -204,6 +204,9 @@ def test_icons_png_and_api_surface():
     im.load()
     assert list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata())[0] == (0, 0, 255, 255)
     assert icons.icon_data_url(r"C:\Windows\notepad.exe") is None or sys.platform.startswith("win")    # fora do Windows: None (cai na letra)
+    if sys.platform.startswith("win"):
+        real_icon = icons.icon_data_url(sys.executable)
+        assert real_icon and real_icon.startswith("data:image/png;base64,"), "icone do executavel nao extraido no Windows"
     pub = [m for m in dir(Api) if not m.startswith("_")]
     api = Api(Path(tempfile.mkdtemp()), StubEngine())
     assert all(callable(getattr(api, m)) for m in pub) and not [a for a in vars(api) if not a.startswith("_")]

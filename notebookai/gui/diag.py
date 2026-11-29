@@ -1,6 +1,7 @@
 """Checklist de saude do NotebookAI. Cada item traz a EVIDENCIA que o originou e o que fazer; nada e deduzido sem prova.
 Status: ok | warn | fail | na (nao aplicavel/nao verificavel neste sistema)."""
 import shutil
+import re
 import subprocess
 import sys
 import time
@@ -48,6 +49,31 @@ def _listen_hosts(port: int):
         return None
 
 
+def _http_prefixes(port: int):
+    """Consulta os prefixos ativos do HTTP.sys; netstat mostra 0.0.0.0 mesmo com prefixo local."""
+    if not IS_WIN:
+        return None
+    try:
+        p = subprocess.run(["netsh", "http", "show", "servicestate"], capture_output=True,
+                           text=True, timeout=8, creationflags=0x08000000, errors="replace")
+        if p.returncode:
+            return None
+        return sorted(set(re.findall(rf"https?://[^\s/]+:{port}/", p.stdout, re.IGNORECASE)))
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _msi_startup():
+    if not IS_WIN:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run") as key:
+            return "Start-Background.vbs" in winreg.QueryValueEx(key, "NotebookAI")[0]
+    except OSError:
+        return False
+
+
 def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, live_keys: set, lhm_result=None) -> list[dict]:
     out = []
     pid = _lhm_process()
@@ -83,7 +109,12 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
     out.append(item("agent", "Agent em execução (gravação)", "ok" if run_ else "fail",
                     f"processo encontrado (PID {agent['pid']}, CPU {agent['cpu_pct']:.1f}%, {agent['rss_mb']:.0f} MB)" if run_ else "nenhum processo do Agent encontrado",
                     "" if run_ else "Inicie o Agent (tarefa NotebookAI-Agent ou Start-Agent-Hidden.vbs). Sem ele nada é gravado."))
+    msi_startup = _msi_startup()
+    if msi_startup:
+        out.append(item("startup", "Início automático", "ok", "NotebookAI registrado no início do Windows pelo instalador"))
     for name, v in tasks.items():
+        if msi_startup and v is False:
+            continue
         out.append(item("task_" + name, f"Tarefa agendada {name}", {True: "ok", False: "warn"}.get(v, "na"),
                         {True: "instalada", False: "não instalada"}.get(v, "verificável apenas no Windows"),
                         "" if v is not False else "Rode Ativar-Inicio-Automatico.cmd (como administrador) para iniciar com o Windows."))
@@ -104,10 +135,16 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
     elif not hosts:
         out.append(item("exposure", f"Exposição da porta {port}", "na", f"nada escutando na porta {port} agora"))
     else:
-        wide = [h for h in hosts if h in ("0.0.0.0", "::")]
-        out.append(item("exposure", f"Exposição da porta {port}", "warn" if wide else "ok",
-                        f"escutando em {', '.join(hosts)}" + (" (todas as interfaces: acessível pela rede local)" if wide else " (somente local)"),
-                        "O servidor web do LHM não tem senha: bloqueie a porta no Firewall do Windows para a rede." if wide else ""))
+        prefixes = _http_prefixes(port)
+        broad = any(re.search(r"https?://(?:\+|\*|0\.0\.0\.0):", u) for u in (prefixes or []))
+        local_only = bool(prefixes) and not broad and all(
+            re.search(r"https?://(?:127\.0\.0\.1|localhost|\[::1\]):", u, re.I) for u in prefixes)
+        wide = any(h in ("0.0.0.0", "::") for h in hosts)
+        status = "ok" if local_only or not wide else "warn"
+        detail = (f"prefixo HTTP ativo: {', '.join(prefixes)}" if prefixes else
+                  f"escutando em {', '.join(hosts)}; prefixo HTTP não confirmado")
+        out.append(item("exposure", f"Exposição da porta {port}", status, detail,
+                        "Configure listenerIp=127.0.0.1 no LHM; confirme que o acesso pela rede está bloqueado." if status == "warn" else ""))
     try:
         free = shutil.disk_usage(root if Path(root).exists() else Path(root).anchor or "/").free / 2**30
         out.append(item("disk", "Espaço livre na pasta de dados", "ok" if free > 1 else "warn", f"{free:.1f} GB livres", "" if free > 1 else "Libere espaço: o banco cresce com o uso."))
@@ -127,7 +164,7 @@ def run_agent_diagnostic(timeout: float = 90.0) -> dict:
     import tempfile
     tmp = Path(tempfile.mkdtemp(prefix="nai_gui_diag_"))
     if getattr(sys, "frozen", False):
-        exe = Path(sys.executable).parent / "NotebookAIAgent.exe"
+        exe = Path(sys.executable).parent.parent / "NotebookAIAgent.exe"
         cmd = [str(exe)]
     else:
         cmd = [sys.executable, str(Path(__file__).resolve().parents[1] / "NotebookAIAgent.py")]

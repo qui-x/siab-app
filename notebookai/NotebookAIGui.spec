@@ -31,6 +31,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name='NotebookAI',
+    icon='assets/NotebookAI.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

@@ -124,9 +124,9 @@ async function openSensors(group) {
       <td class="td"><span class="chip ${r.kind === "measured" ? "border-emerald-400/40 text-emerald-300" : r.kind === "calculated" ? "border-sky-400/40 text-sky-300" : "border-amber-400/40 text-amber-300"}">${{ measured: "Medido", calculated: "Calculado", estimated: "Estimado" }[r.kind] || esc(r.kind)}</span></td></tr>`).join("")
       : `<tr><td class="td text-slate-400" colspan="5">Nenhum sensor deste grupo no momento.</td></tr>`;
   };
-  body.innerHTML = `<div class="mb-3 text-[12px] text-slate-400">Valores atuais lidos por esta janela. Mín/Máx são os registrados pela fonte desde que ela iniciou. Atualiza a cada 2 s.</div>
+  body.innerHTML = `<div class="mb-3 flex items-center justify-between gap-3"><span class="text-[12px] text-slate-400">Leitura pontual. Mín/Máx são os registrados pela fonte desde que ela iniciou.</span><button id="sens-refresh" type="button" class="field shrink-0 !h-8 px-3 text-[12px]" aria-label="Atualizar leituras dos sensores">Atualizar leituras</button></div>
     <table class="w-full border-collapse"><thead><tr><th class="th">Sensor</th><th class="th text-right">Valor</th><th class="th text-right">Mín</th><th class="th text-right">Máx</th><th class="th">Tipo</th></tr></thead><tbody id="sens-body"></tbody></table>`;
+  $("#sens-refresh").addEventListener("click", draw);
   await draw();
-  const t = setInterval(() => { if (!$("#sens-body")) clearInterval(t); else draw(); }, 2000);
 }
 

@@ -51,6 +51,11 @@ def _extract(path: str, size: int = 32) -> bytes | None:
                     ("biXPelsPerMeter", ctypes.c_long), ("biYPelsPerMeter", ctypes.c_long), ("biClrUsed", wintypes.DWORD),
                     ("biClrImportant", wintypes.DWORD)]
 
+    class BITMAP(ctypes.Structure):
+        _fields_ = [("bmType", ctypes.c_long), ("bmWidth", ctypes.c_long), ("bmHeight", ctypes.c_long),
+                    ("bmWidthBytes", ctypes.c_long), ("bmPlanes", wintypes.WORD),
+                    ("bmBitsPixel", wintypes.WORD), ("bmBits", ctypes.c_void_p)]
+
     shell32.SHGetFileInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(SHFILEINFOW), wintypes.UINT, wintypes.UINT]
     shell32.SHGetFileInfoW.restype = ctypes.c_size_t
     user32.GetIconInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(ICONINFO)]
@@ -76,10 +81,12 @@ def _extract(path: str, size: int = 32) -> bytes | None:
             buf = (ctypes.c_ubyte * (w * h * 4))()
             ok = gdi32.GetDIBits(hdc, hbm, 0, h, buf, ctypes.byref(bi), 0)
             return bytes(buf) if ok else None
-        bmp = (ctypes.c_long * 6)()
+        bmp = BITMAP()
         gdi32.GetObjectW.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p]
-        gdi32.GetObjectW(ii.hbmColor, 24, bmp)                                                     # BITMAP: bmWidth, bmHeight
-        w, h = int(bmp[1]), int(bmp[2])
+        gdi32.GetObjectW.restype = ctypes.c_int
+        if not gdi32.GetObjectW(ii.hbmColor, ctypes.sizeof(bmp), ctypes.byref(bmp)):
+            return None
+        w, h = int(bmp.bmWidth), int(bmp.bmHeight)
         if not (0 < w <= 256 and 0 < h <= 256):
             return None
         color = dib(ii.hbmColor, w, h)

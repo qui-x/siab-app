@@ -62,7 +62,7 @@ def selftest(root: Path) -> int:
     """Verificacao do pacote para o instalador/suporte: nao abre janela."""
     import json
     res = {"frozen": bool(getattr(sys, "frozen", False)), "web_dir": str(web_dir()), "root": str(root)}
-    res["web_files"] = {f: (web_dir() / f).is_file() for f in ("index.html", "app.css", "core.js", "painel.js", "historico.js", "apps.js", "eventos.js", "config.js", "main.js")}
+    res["web_files"] = {f: (web_dir() / f).is_file() for f in ("index.html", "app.css", "logo.png", "core.js", "painel.js", "historico.js", "apps.js", "eventos.js", "config.js", "main.js")}
     try:
         from gui.bridge import Api
         res["api_methods"] = len([m for m in dir(Api) if not m.startswith("_")])
