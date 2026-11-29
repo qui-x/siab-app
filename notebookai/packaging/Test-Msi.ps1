@@ -61,6 +61,7 @@ param(
     [string]$MsiPath = "",
     [switch]$KeepInstalled,
     [switch]$WithLhm,
+    [switch]$RequireLhmHttp,
     [switch]$WithAutostart
 )
 
@@ -307,7 +308,10 @@ if (Test-Path -LiteralPath $lhmExe -PathType Leaf) {
         Write-Host "Ultima resposta: $httpFailure"
         Get-NetTCPConnection -LocalPort 8085 -ErrorAction SilentlyContinue | Format-Table -AutoSize
         & netsh http show servicestate | Select-String '8085' -Context 1,1
-        throw 'LHM abriu, mas o servidor local 127.0.0.1:8085 nao respondeu.'
+        if ($RequireLhmHttp) {
+            throw 'LHM abriu, mas o servidor local 127.0.0.1:8085 nao respondeu.'
+        }
+        Write-Warning 'Servidor HTTP do LHM nao iniciou neste runner. A coleta de sensores requer validacao em sessao interativa do Windows.'
     }
 }
 else {
