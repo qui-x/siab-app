@@ -7,16 +7,16 @@ R.painel = {
         <div class="text-right"><div id="v-${id}" class="text-[28px] font-semibold leading-none text-white">N/D</div><div id="v2-${id}" class="mt-1 text-[12px] text-slate-300">&nbsp;</div></div></div>
         <div id="sp-${id}" class="mt-1.5 min-h-[56px] flex-1">${spark([], color)}</div><div id="f-${id}" class="mt-1 truncate text-[11.5px] text-slate-300" title="">&nbsp;</div></div>`;
     el.innerHTML = `<div class="flex min-h-full flex-col gap-3">
-    <div class="card flex shrink-0 items-center gap-6 !rounded-2xl !p-0 px-6 max-[1280px]:gap-3 max-[1280px]:px-4" style="height:128px">
+    <div id="dashboard-hero" class="card flex shrink-0 items-center gap-6 !rounded-2xl !p-0 px-6 max-[1280px]:gap-3 max-[1280px]:px-4" style="height:128px">
       <div id="hero-ring" class="grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full max-[1280px]:h-[64px] max-[1280px]:w-[64px] border-[3px] border-cyan-300/80 text-cyan-300" style="box-shadow:0 0 22px rgba(34,211,238,.35), inset 0 0 18px rgba(34,211,238,.18)"><span id="hero-ico">${ico("check", "h-12 w-12")}</span></div>
       <div class="min-w-0 flex-1"><div id="hero-t" class="text-[33px] font-semibold leading-tight text-cyan-300 max-[1280px]:text-[24px]">Iniciando...</div><div id="hero-s" class="mt-1 text-[17px] text-slate-200 max-[1280px]:text-[13px]">Aguardando a primeira leitura</div></div>
-      <div class="flex items-center">
+      <div id="summary-row" class="flex items-center">
         ${[["cpu", "cpu", "CPU"], ["gpu", "gpu", "GPU"], ["ram", "ram", "RAM"], ["temp", "therm", "Temp."]].map(([id, ic, lb], i) => `
         <div class="flex items-center gap-3 ${i ? "border-l border-sky-300/15 pl-5 max-[1280px]:pl-3" : ""} pr-5 max-[1280px]:pr-3"><span class="text-cyan-300 max-[1280px]:hidden">${ico(ic, "h-11 w-11")}</span>
         <div><div class="text-[13px] text-slate-300">${lb}</div><div id="q-${id}" class="text-[21px] leading-tight text-white">N/D</div></div></div>`).join("")}
       </div>
     </div>
-    <div class="grid min-h-[360px] flex-[1.3] grid-cols-4 grid-rows-2 gap-3 max-[1280px]:flex-none max-[1280px]:grid-cols-3 max-[1280px]:grid-rows-none max-[1280px]:auto-rows-[minmax(170px,auto)]">
+    <div id="main-cards" class="grid min-h-[360px] flex-[1.3] grid-cols-4 grid-rows-2 gap-3 max-[1280px]:flex-none max-[1280px]:grid-cols-3 max-[1280px]:grid-rows-none max-[1280px]:auto-rows-[minmax(170px,auto)]">
       ${mc("cpu", "cpu", "CPU", COLORS.cpu)}${mc("gpu", "gpu", "GPU", COLORS.cpu)}${mc("ram", "ram", "RAM", COLORS.cpu)}
       <div id="fgcard" class="card row-span-2 flex flex-col max-[1280px]:order-last max-[1280px]:col-span-3 max-[1280px]:row-span-1"></div>
       ${mc("ssd", "disk", "SSD", COLORS.cpu)}
@@ -26,7 +26,7 @@ R.painel = {
       <div class="card flex flex-col"><div class="flex items-center gap-2.5 text-[17px] text-slate-100"><span class="text-sky-300">${ico("win", "h-6 w-6")}</span>Sistema</div>
         <div id="sys-os" class="mt-4 text-[19px] text-white">N/D</div><div id="sys-b" class="mt-1 text-[14px] text-slate-200">&nbsp;</div><div id="sys-c" class="mt-2 text-[12px] leading-snug text-slate-400">&nbsp;</div></div>
     </div>
-    <div class="grid min-h-[250px] flex-1 grid-cols-4 gap-3 max-[1280px]:flex-none max-[1280px]:grid-cols-1">
+    <div id="trend-section" class="grid min-h-[250px] flex-1 grid-cols-4 gap-3 max-[1280px]:flex-none max-[1280px]:grid-cols-1">
       <div class="card col-span-3 flex min-h-[250px] flex-col max-[1280px]:col-span-1">
         <div class="mb-2 flex items-center gap-3"><div class="text-[17px] text-slate-100">Uso ao Longo do Tempo</div>
           <div class="relative"><select id="ch-per" class="field !h-8 appearance-none pr-8 text-[13px]"><option value="1">Última hora</option><option value="6" selected>Últimas 6 horas</option><option value="24">Últimas 24 horas</option></select><span class="pointer-events-none absolute right-2 top-2 text-slate-300">${ico("chev", "h-4 w-4")}</span></div>

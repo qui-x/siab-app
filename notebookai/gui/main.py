@@ -62,7 +62,7 @@ def selftest(root: Path) -> int:
     """Verificacao do pacote para o instalador/suporte: nao abre janela."""
     import json
     res = {"frozen": bool(getattr(sys, "frozen", False)), "web_dir": str(web_dir()), "root": str(root)}
-    res["web_files"] = {f: (web_dir() / f).is_file() for f in ("index.html", "app.css", "logo.png", "core.js", "painel.js", "historico.js", "apps.js", "eventos.js", "config.js", "main.js")}
+    res["web_files"] = {f: (web_dir() / f).is_file() for f in ("index.html", "app.css", "responsive.css", "logo.png", "core.js", "painel.js", "historico.js", "apps.js", "eventos.js", "config.js", "main.js")}
     try:
         from gui.bridge import Api
         res["api_methods"] = len([m for m in dir(Api) if not m.startswith("_")])
@@ -91,9 +91,15 @@ def main(argv=None) -> int:
     ap.add_argument("--root", default=None, help="pasta Data/Logs/Exports do Agent")
     ap.add_argument("--debug", action="store_true", help="abre as ferramentas do desenvolvedor do WebView")
     ap.add_argument("--selftest", action="store_true", help="verifica o pacote (arquivos web, ponte, banco) e sai, sem abrir janela")
+    ap.add_argument("--background-start", action="store_true", help="inicia coletores instalados e sai, sem abrir janela")
     args = ap.parse_args(argv)
     if args.selftest:
         return selftest(Path(args.root) if args.root else default_root())
+    from gui.background import ensure_installed
+    root = Path(args.root) if args.root else default_root()
+    if args.background_start:
+        result = ensure_installed(root)
+        return 0 if result.get("agent") else 2
     from gui import guilog
     from gui.paths import user_dir
     from gui.singleton import SingleInstance
@@ -110,10 +116,11 @@ def main(argv=None) -> int:
     try:
         import webview
         from gui.bridge import Api
-        root = Path(args.root) if args.root else default_root()
+        startup = ensure_installed(root)
+        guilog.log.info("Coletores independentes da janela: %s", startup)
         api = Api(root)
         window = webview.create_window(
-            "NotebookAI", url=str(web_dir() / "index.html"), js_api=api, width=1440, height=960, min_size=(1120, 740),
+            "NotebookAI", url=str(web_dir() / "index.html"), js_api=api, width=1440, height=900, min_size=(720, 560),
             frameless=True, easy_drag=False, background_color="#050f17", text_select=False)
         api._attach(window)
         window.events.closed += api._shutdown

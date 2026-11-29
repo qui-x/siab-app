@@ -268,6 +268,16 @@ do {
 if (-not $background.Count) { throw 'Instalacao nao iniciou o Agent em segundo plano.' }
 Write-Host "Agent ativo apos instalar: $($background.Count) processo(s)"
 
+# Simula fechar a janela e reabrir o aplicativo depois de uma interrupcao da coleta.
+$background | Stop-Process -Force
+$launcherCheck = Start-Process -FilePath $guiExe -ArgumentList '--background-start' -Wait -PassThru
+if ($launcherCheck.ExitCode -ne 0) { throw "GUI nao reiniciou a coleta: $($launcherCheck.ExitCode)" }
+Start-Sleep -Seconds 2
+if (-not @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue).Count) {
+    throw 'Agent parou ao sair do processo que o iniciou.'
+}
+Write-Host 'Agent continua ativo apos a GUI encerrar: OK'
+
 Write-Host "Executavel:"
 Write-Host "  $agentExe" -ForegroundColor Green
 

@@ -28,9 +28,10 @@ jobs:
         working-directory: notebookai
         shell: pwsh
         run: |
-          python -m pip install -r requirements.txt -r requirements-gui.txt pillow
+          python -m pip install -r requirements.txt -r requirements-gui.txt pillow playwright
           $env:PYTHONPATH = (Get-Location).Path
           python tests/test_gui.py
+          python tests/test_responsive_windows.py
       - name: Construir MSI incluindo o LibreHardwareMonitor
         shell: pwsh
         run: ./notebookai/packaging/Build-Msi.ps1 -Version 0.3.1 -SkipSmoke

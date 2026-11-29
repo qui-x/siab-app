@@ -6,11 +6,12 @@
 <title>NotebookAI</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="responsive.css">
 </head>
 <body>
 <div class="relative h-full w-full">
   <div class="frame"></div>
-  <div class="grid h-full grid-rows-[44px_1fr_34px] grid-cols-[250px_minmax(0,1fr)] max-[1280px]:grid-cols-[212px_minmax(0,1fr)] gap-x-0">
+  <div id="app-grid" class="grid h-full grid-rows-[44px_1fr_34px] grid-cols-[250px_minmax(0,1fr)] max-[1280px]:grid-cols-[212px_minmax(0,1fr)] gap-x-0">
     <!-- barra de titulo propria (arrastavel no pywebview) -->
     <header class="pywebview-drag-region col-span-2 flex items-center justify-between pl-6 pr-3">
       <div class="flex items-center gap-2 text-[14px] text-slate-100">
@@ -24,8 +25,8 @@
     </header>
 
     <!-- barra lateral -->
-    <aside class="row-start-2 flex min-h-0 flex-col px-4 pb-4">
-      <div class="px-2 pb-6 pt-3 [@media(max-height:800px)]:pb-2 [@media(max-height:800px)]:pt-0">
+    <aside id="side" class="row-start-2 flex min-h-0 flex-col px-4 pb-4">
+      <div id="brand" class="px-2 pb-6 pt-3 [@media(max-height:800px)]:pb-2 [@media(max-height:800px)]:pt-0">
         <img src="logo.png" alt="" class="h-14 w-14 object-contain [@media(max-height:800px)]:h-10 [@media(max-height:800px)]:w-10">
         <div class="mt-1 text-[27px] font-light leading-tight tracking-tight text-white">NotebookAI</div>
         <div class="text-[12px] text-slate-300">Seu notebook, mais inteligente</div>

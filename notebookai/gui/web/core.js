@@ -206,7 +206,7 @@ function barChart(el, o) {
 // ---------------------------------------------------------------- gaveta lateral (detalhes)
 function openDrawer(title, html, opts = {}) {
   const d = $("#drawer"); $("#drawer-title").innerHTML = title; $("#drawer-body").innerHTML = html;
-  $("#drawer-bg").classList.remove("hidden"); d.classList.remove("translate-x-full"); d.style.width = (opts.width || 560) + "px";
+  $("#drawer-bg").classList.remove("hidden"); d.classList.remove("translate-x-full"); d.style.setProperty("--drawer-width", (opts.width || 560) + "px");
   $("#drawer-body").scrollTop = 0; return $("#drawer-body");
 }
 function closeDrawer() { $("#drawer").classList.add("translate-x-full"); $("#drawer-bg").classList.add("hidden"); }
