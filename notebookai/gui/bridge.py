@@ -216,7 +216,8 @@ class Api:
                         {1: "sim", 0: "nao"}.get(r["ac"], ""), r["close_reason"] or "", n(r["cpu_avg"]), n(r["cpu_max"]),
                         n(r["gpu_avg"]), n(r["gpu_max"]), n(r["ram_avg"]), n(r["ram_max"]), n(r["temp_avg"]), n(r["temp_max"])])
         path = paths.exports_dir(self._root) / time.strftime("historico_%Y%m%d_%H%M%S.csv")
-        path.write_text("\ufeff" + buf.getvalue(), encoding="utf-8")                                # BOM: Excel abre com acentos
+        with path.open("w", encoding="utf-8", newline="") as output:
+            output.write("\ufeff" + buf.getvalue())                                                 # BOM: Excel abre com acentos
         return {"ok": True, "path": str(path), "rows": len(rows)}
 
     # ------------------------------------------------------------------ aplicativos
