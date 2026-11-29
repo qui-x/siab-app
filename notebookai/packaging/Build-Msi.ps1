@@ -596,12 +596,12 @@ if ($LASTEXITCODE -ne 0) {
 # 8. VALIDACAO
 # ----------------------------------------------------------------------
 
-Step 'Validacao ICE do MSI (avisos nao abortam)'
+Step 'Validacao ICE do MSI'
 
 & $wixExe msi validate $Msi
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning 'wix msi validate reportou avisos/erros ICE. Revise a saida acima.'
+    throw 'wix msi validate falhou; o instalador nao sera publicado.'
 }
 
 $h = (Get-FileHash $Msi -Algorithm SHA256).Hash

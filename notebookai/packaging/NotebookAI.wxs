@@ -87,7 +87,7 @@
         <RegistryValue Root="HKLM"
             Key="Software\Microsoft\Windows\CurrentVersion\Run"
             Name="NotebookAI" Type="string"
-            Value="&quot;[SystemFolder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;"
+            Value="&quot;[System64Folder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;"
             KeyPath="yes" />
       </Component>
     </ComponentGroup>
