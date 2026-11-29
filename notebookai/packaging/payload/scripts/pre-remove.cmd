@@ -26,4 +26,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command ^
   "Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force -ErrorAction SilentlyContinue" ^
   >nul 2>&1
 
+if /i "%~1"=="full" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Configure-Lhm.ps1" -Action remove >nul 2>&1
+)
+
 exit /b 0

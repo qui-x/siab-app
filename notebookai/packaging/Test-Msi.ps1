@@ -276,8 +276,12 @@ $lhmRoot = Join-Path $InstallRoot "LibreHardwareMonitor"
 $lhmExe = Join-Path $lhmRoot "LibreHardwareMonitor.exe"
 $lhmConfig = Join-Path $lhmRoot "LibreHardwareMonitor.config"
 Require-File $lhmConfig 'configuracao do LHM'
-if ((Get-Content -LiteralPath $lhmConfig -Raw) -notmatch 'listenerIp" value="127\.0\.0\.1"') {
-    throw 'LHM nao esta limitado ao endereco local.'
+if ((Get-Content -LiteralPath $lhmConfig -Raw) -notmatch 'listenerIp" value="\+"') {
+    throw 'LHM nao esta configurado para o prefixo HTTP reservado.'
+}
+$firewallRule = Get-NetFirewallRule -Name 'NotebookAI-LHM-Block-Remote-8085' -ErrorAction SilentlyContinue
+if (-not $firewallRule -or $firewallRule.Action -ne 'Block' -or $firewallRule.Direction -ne 'Inbound') {
+    throw 'Firewall nao bloqueia conexoes remotas ao LHM.'
 }
 
 if (Test-Path -LiteralPath $lhmExe -PathType Leaf) {
@@ -649,6 +653,9 @@ if ($null -ne $remainingProduct) {
 
 if (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'NotebookAI' -ErrorAction SilentlyContinue) {
     throw 'Inicio automatico permanece apos desinstalacao.'
+}
+if (Get-NetFirewallRule -Name 'NotebookAI-LHM-Block-Remote-8085' -ErrorAction SilentlyContinue) {
+    throw 'Regra de firewall do LHM permanece apos desinstalacao.'
 }
 
 Write-Host "Registro de produto removido: OK" -ForegroundColor Green

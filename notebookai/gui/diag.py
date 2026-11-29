@@ -63,6 +63,19 @@ def _http_prefixes(port: int):
         return None
 
 
+def _lhm_firewall_block(port: int):
+    if not IS_WIN or port != 8085:
+        return False
+    try:
+        p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                            "(Get-NetFirewallRule -Name 'NotebookAI-LHM-Block-Remote-8085' -ErrorAction SilentlyContinue | "
+                            "Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' }).Count"],
+                           capture_output=True, text=True, timeout=8, creationflags=0x08000000)
+        return p.returncode == 0 and p.stdout.strip() not in ("", "0")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _msi_startup():
     if not IS_WIN:
         return False
@@ -140,9 +153,12 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
         local_only = bool(prefixes) and not broad and all(
             re.search(r"https?://(?:127\.0\.0\.1|localhost|\[::1\]):", u, re.I) for u in prefixes)
         wide = any(h in ("0.0.0.0", "::") for h in hosts)
-        status = "ok" if local_only or not wide else "warn"
+        blocked = _lhm_firewall_block(port) if wide or broad else False
+        status = "ok" if blocked or local_only or not wide else "warn"
         detail = (f"prefixo HTTP ativo: {', '.join(prefixes)}" if prefixes else
                   f"escutando em {', '.join(hosts)}; prefixo HTTP não confirmado")
+        if blocked:
+            detail += "; regra de entrada NotebookAI bloqueia acesso pela rede"
         out.append(item("exposure", f"Exposição da porta {port}", status, detail,
                         "Configure listenerIp=127.0.0.1 no LHM; confirme que o acesso pela rede está bloqueado." if status == "warn" else ""))
     try:

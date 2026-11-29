@@ -231,7 +231,13 @@
         Execute="immediate" Impersonate="yes" Return="ignore"
         ExeCommand="&quot;[SystemFolder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;" />
 
+    <CustomAction Id="ConfigureLhmLocal" Directory="INSTALLFOLDER"
+        Execute="deferred" Impersonate="no" Return="check"
+        ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALLFOLDER]scripts\Configure-Lhm.ps1&quot; -Action install" />
+
     <InstallExecuteSequence>
+      <Custom Action="ConfigureLhmLocal" After="InstallFiles"
+          Condition="NOT REMOVE" />
 
       <Custom Action="StartBackgroundNow" After="InstallFinalize"
           Condition="NOT Installed AND NOT REMOVE" />
