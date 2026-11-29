@@ -1,0 +1,11 @@
+NotebookAI - componentes de terceiros distribuidos neste instalador
+
+LibreHardwareMonitor (pasta LibreHardwareMonitor\)
+  Licenca: Mozilla Public License 2.0 (MPL-2.0)
+  Codigo-fonte e licenca: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+  Distribuido sem modificacoes; somente o arquivo LibreHardwareMonitor.config foi pre-configurado
+  (servidor web local em 8085 ligado; inicia minimizado na bandeja).
+
+Python / PyInstaller / psutil / Tcl-Tk (dentro de _internal\)
+  Python: PSF License | psutil: BSD-3-Clause | Tcl/Tk: BSD-style
+  PyInstaller: GPLv2 com excecao que permite distribuir o executavel gerado sob qualquer licenca.

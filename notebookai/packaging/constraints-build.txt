@@ -1,0 +1,3 @@
+# Versoes fixadas para build reproduzivel (psutil 7.2.2 e a versao com que os testes foram executados na analise).
+psutil==7.2.2
+pyinstaller==6.11.1

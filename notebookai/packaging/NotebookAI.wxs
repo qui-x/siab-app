@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  NotebookAI - instalador MSI (WiX Toolset v5, namespace v4/wxs).
+
+  Variaveis de preprocessador passadas pelo Build-Msi.ps1:
+    StageDir     pasta com tudo que sera instalado
+    PackagingDir pasta packaging\ (license.rtf)
+    Version      versao x.y.z
+
+  O projeto atual possui um unico executavel:
+    NotebookAIAgent.exe
+
+  Modos disponiveis:
+    diagnostic
+    list-sensors
+    monitor
+    apps
+-->
+
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="NotebookAI"
+           Manufacturer="NotebookAI"
+           Version="$(var.Version)"
+           UpgradeCode="cc0ea45e-a8e5-4ed6-9890-ef5c067234b2"
+           Scope="perMachine"
+           Language="1046"
+           InstallerVersion="500">
+
+    <SummaryInformation
+        Description="NotebookAI - monitoramento de hardware e uso do notebook (Windows 10/11 x64)" />
+
+    <MajorUpgrade
+        DowngradeErrorMessage="Uma versao mais recente do NotebookAI ja esta instalada." />
+
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Icone e informacoes do produto. -->
+    <Icon Id="NotebookAIIcon" SourceFile="$(var.StageDir)\GUI\NotebookAI.exe" />
+
+    <Property
+        Id="ARPPRODUCTICON"
+        Value="NotebookAIIcon" />
+
+    <Property
+        Id="ARPCOMMENTS"
+        Value="Monitoramento de hardware, bateria, processos e sensores via LibreHardwareMonitor." />
+
+    <!-- Interface padrao do MSI. -->
+    <WixVariable
+        Id="WixUILicenseRtf"
+        Value="$(var.PackagingDir)\License.rtf" />
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
+
+    <!-- Diretorio principal da instalacao. -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory
+          Id="INSTALLFOLDER"
+          Name="NotebookAI" />
+    </StandardDirectory>
+
+    <!-- Menu Iniciar do usuario. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory
+          Id="AppMenuFolder"
+          Name="NotebookAI" />
+    </StandardDirectory>
+
+    <!-- Area de trabalho do usuario. -->
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- Todos os arquivos preparados pelo Build-Msi.ps1. -->
+    <ComponentGroup
+        Id="AppFiles"
+        Directory="INSTALLFOLDER">
+
+      <Files Include="$(var.StageDir)\**" />
+
+    </ComponentGroup>
+
+    <!-- Inicializa os coletores em cada logon; a janela pode ser fechada livremente. -->
+    <ComponentGroup Id="BackgroundStartup" Directory="INSTALLFOLDER">
+      <Component Id="StartupComp">
+        <RegistryValue Root="HKLM"
+            Key="Software\Microsoft\Windows\CurrentVersion\Run"
+            Name="NotebookAI" Type="string"
+            Value="&quot;[SystemFolder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;"
+            KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Atalhos do Menu Iniciar. -->
+    <ComponentGroup
+        Id="StartMenuShortcuts"
+        Directory="AppMenuFolder">
+
+      <Component Id="StartMenuComp">
+
+        <!--
+          O projeto atual nao possui GUI.
+          O atalho principal executa o diagnostico.
+        -->
+        <Shortcut Id="ScNotebookAI" Name="NotebookAI"
+            Description="Abre o painel NotebookAI"
+            Target="[INSTALLFOLDER]GUI\NotebookAI.exe" WorkingDirectory="INSTALLFOLDER" />
+
+        <Shortcut
+            Id="ScAtivar"
+            Name="Ativar inicio automatico 24-7"
+            Description="Ativa a inicializacao automatica do NotebookAI"
+            Target="[INSTALLFOLDER]scripts\Ativar-Inicio-Automatico.cmd"
+            WorkingDirectory="INSTALLFOLDER" />
+
+        <Shortcut
+            Id="ScDesativar"
+            Name="Desativar inicio automatico"
+            Description="Desativa a inicializacao automatica do NotebookAI"
+            Target="[INSTALLFOLDER]scripts\Desativar-Inicio-Automatico.cmd"
+            WorkingDirectory="INSTALLFOLDER" />
+
+        <Shortcut
+            Id="ScStatus"
+            Name="NotebookAI - status do Agent"
+            Description="Exibe o status do NotebookAI Agent"
+            Target="[INSTALLFOLDER]scripts\Status.cmd"
+            WorkingDirectory="INSTALLFOLDER" />
+
+        <RemoveFolder
+            Id="RemoveAppMenuFolder"
+            On="uninstall" />
+
+        <!--
+          O Menu Iniciar pertence ao perfil do usuario.
+          Portanto o KeyPath do componente deve ser HKCU.
+        -->
+        <RegistryValue
+            Root="HKCU"
+            Key="Software\NotebookAI\Installer"
+            Name="StartMenuShortcuts"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+
+      </Component>
+
+    </ComponentGroup>
+
+    <!-- Atalho opcional na Area de Trabalho. -->
+    <ComponentGroup
+        Id="DesktopShortcuts"
+        Directory="DesktopFolder">
+
+      <Component Id="DesktopComp">
+
+        <Shortcut Id="ScDesktop" Name="NotebookAI"
+            Description="Abre o painel NotebookAI"
+            Target="[INSTALLFOLDER]GUI\NotebookAI.exe" WorkingDirectory="INSTALLFOLDER" />
+
+        <!--
+          A Area de Trabalho pertence ao perfil do usuario.
+          Portanto o KeyPath do componente deve ser HKCU.
+        -->
+        <RegistryValue
+            Root="HKCU"
+            Key="Software\NotebookAI\Installer"
+            Name="DesktopShortcut"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+
+      </Component>
+
+    </ComponentGroup>
+
+    <!-- Recurso principal. -->
+    <Feature
+        Id="Main"
+        Title="NotebookAI"
+        Level="1"
+        AllowAbsent="no"
+        ConfigurableDirectory="INSTALLFOLDER"
+        Description="NotebookAI Agent, LibreHardwareMonitor e scripts auxiliares.">
+
+      <ComponentGroupRef
+          Id="AppFiles" />
+      <ComponentGroupRef Id="BackgroundStartup" />
+
+      <ComponentGroupRef
+          Id="StartMenuShortcuts" />
+
+    </Feature>
+
+    <!-- Recurso opcional de atalho na Area de Trabalho. -->
+    <Feature
+        Id="DesktopShortcut"
+        Title="Atalho na Area de Trabalho"
+        Level="2"
+        AllowAbsent="yes"
+        Description="Cria um atalho do NotebookAI na Area de Trabalho.">
+
+      <ComponentGroupRef
+          Id="DesktopShortcuts" />
+
+    </Feature>
+
+    <!--
+      Antes da remocao dos arquivos, tenta parar/remover
+      processos e tarefas criados pelo NotebookAI.
+    -->
+
+    <CustomAction
+        Id="PreRemoveFull"
+        Directory="INSTALLFOLDER"
+        Execute="deferred"
+        Impersonate="no"
+        Return="ignore"
+        ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLFOLDER]scripts\pre-remove.cmd&quot; full&quot;" />
+
+    <CustomAction
+        Id="PreRemoveStop"
+        Directory="INSTALLFOLDER"
+        Execute="deferred"
+        Impersonate="no"
+        Return="ignore"
+        ExeCommand="&quot;[System64Folder]cmd.exe&quot; /c &quot;&quot;[INSTALLFOLDER]scripts\pre-remove.cmd&quot; stop&quot;" />
+
+    <CustomAction Id="StartBackgroundNow" Directory="INSTALLFOLDER"
+        Execute="immediate" Impersonate="yes" Return="ignore"
+        ExeCommand="&quot;[SystemFolder]wscript.exe&quot; //B //Nologo &quot;[INSTALLFOLDER]scripts\Start-Background.vbs&quot;" />
+
+    <InstallExecuteSequence>
+
+      <Custom Action="StartBackgroundNow" After="InstallFinalize"
+          Condition="NOT Installed AND NOT REMOVE" />
+
+      <Custom
+          Action="PreRemoveFull"
+          Before="RemoveFiles"
+          Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+
+      <Custom
+          Action="PreRemoveStop"
+          Before="RemoveFiles"
+          Condition='REMOVE="ALL" AND UPGRADINGPRODUCTCODE' />
+
+    </InstallExecuteSequence>
+
+  </Package>
+
+</Wix>

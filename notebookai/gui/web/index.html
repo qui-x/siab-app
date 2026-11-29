@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotebookAI</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="relative h-full w-full">
+  <div class="frame"></div>
+  <div class="grid h-full grid-rows-[44px_1fr_34px] grid-cols-[250px_minmax(0,1fr)] max-[1280px]:grid-cols-[212px_minmax(0,1fr)] gap-x-0">
+    <!-- barra de titulo propria (arrastavel no pywebview) -->
+    <header class="pywebview-drag-region col-span-2 flex items-center justify-between pl-6 pr-3">
+      <div class="flex items-center gap-2 text-[14px] text-slate-100">
+        <svg viewBox="0 0 64 64" class="h-5 w-5"><use href="#logo-mark"/></svg><span>NotebookAI</span>
+      </div>
+      <div class="flex items-center">
+        <button id="wmin" class="grid h-9 w-11 place-items-center text-slate-300 hover:bg-white/10" title="Minimizar"><svg viewBox="0 0 24 24" class="ico h-4 w-4"><path d="M6 12h12"/></svg></button>
+        <button id="wmax" class="grid h-9 w-11 place-items-center text-slate-300 hover:bg-white/10" title="Maximizar"><svg viewBox="0 0 24 24" class="ico h-4 w-4"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+        <button id="wclose" class="grid h-9 w-11 place-items-center text-slate-300 hover:bg-red-500/80 hover:text-white" title="Fechar"><svg viewBox="0 0 24 24" class="ico h-4 w-4"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+
+    <!-- barra lateral -->
+    <aside class="row-start-2 flex min-h-0 flex-col px-4 pb-4">
+      <div class="px-2 pb-6 pt-3 [@media(max-height:800px)]:pb-2 [@media(max-height:800px)]:pt-0">
+        <svg viewBox="0 0 64 64" class="h-14 w-14 [@media(max-height:800px)]:h-10 [@media(max-height:800px)]:w-10"><use href="#logo-mark"/></svg>
+        <div class="mt-1 text-[27px] font-light leading-tight tracking-tight text-white">NotebookAI</div>
+        <div class="text-[12px] text-slate-300">Seu notebook, mais inteligente</div>
+      </div>
+      <nav id="nav" class="flex flex-col gap-1.5"></nav>
+      <div class="mt-auto flex flex-col gap-3">
+        <div class="rounded-xl border border-sky-300/20 bg-[#0a2230]/50 p-3">
+          <div class="flex items-center gap-2 text-[14px] text-slate-100"><span id="sdot" class="h-2.5 w-2.5 rounded-full bg-slate-500"></span><span id="stitle">Iniciando</span></div>
+          <div id="ssub" class="mt-1 text-[12px] text-slate-300">&nbsp;</div>
+        </div>
+        <button id="btn-export" class="btn w-full"><svg viewBox="0 0 24 24" class="ico h-4 w-4" id="ico-dl"></svg>Exportar Histórico</button>
+      </div>
+    </aside>
+
+    <!-- conteudo -->
+    <div class="row-start-2 flex min-h-0 min-w-0 flex-col pl-1">
+      <div id="banner" class="hidden"></div>
+      <main id="content" class="min-h-0 flex-1 overflow-y-auto pb-3 pr-4"></main>
+    </div>
+
+    <footer class="col-span-2 row-start-3 flex items-center justify-between px-6 text-[12px] text-slate-300">
+      <div id="foot-l">NotebookAI</div>
+      <div id="foot-r" class="flex items-center gap-2 text-emerald-300"></div>
+    </footer>
+  </div>
+</div>
+
+<!-- simbolo do logotipo -->
+<svg width="0" height="0" style="position:absolute"><defs>
+  <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="0.55" stop-color="#38bdf8"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>
+  <symbol id="logo-mark" viewBox="0 0 64 64"><path d="M8 54V10h13l22 28V10h13v44H43L21 26v28z" fill="url(#lg)"/></symbol>
+</defs></svg>
+<div id="toast" class="pointer-events-none fixed bottom-12 left-1/2 hidden -translate-x-1/2 rounded-lg border border-cyan-300/30 bg-[#0a2230] px-4 py-2 text-[13px] text-slate-100 shadow-xl"></div>
+<div id="drawer-bg" class="fixed inset-0 z-40 hidden bg-black/45"></div>
+<aside id="drawer" class="fixed bottom-[34px] right-0 top-[44px] z-50 flex w-[560px] translate-x-full flex-col rounded-tl-xl border-l border-t border-cyan-300/25 bg-[#071a26]/[.98] shadow-2xl transition-transform duration-200">
+  <div class="flex items-center justify-between border-b border-sky-300/15 px-5 py-3"><div id="drawer-title" class="text-[17px] text-cyan-100"></div>
+    <button id="drawer-x" class="grid h-8 w-8 place-items-center rounded-lg text-slate-300 hover:bg-white/10" title="Fechar (Esc)"><svg viewBox="0 0 24 24" class="ico h-5 w-5"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="drawer-body" class="min-h-0 flex-1 overflow-y-auto px-5 py-4"></div>
+</aside>
+<script src="core.js"></script><script src="painel.js"></script><script src="historico.js"></script><script src="apps.js"></script>
+<script src="eventos.js"></script><script src="config.js"></script><script src="main.js"></script>
+</body>
+</html>

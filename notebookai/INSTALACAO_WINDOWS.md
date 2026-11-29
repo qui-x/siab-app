@@ -1,0 +1,13 @@
+# NotebookAI para Windows
+
+Execute em Windows 10/11 x64 com Python 3.11–3.13, .NET SDK 8 e acesso ao pacote do LibreHardwareMonitor:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\Build-Msi.ps1 -Version 0.3.1
+```
+
+O resultado fica em `packaging\output\NotebookAI-0.3.1-x64.msi`. O MSI instala a interface em `GUI\NotebookAI.exe`, o agente e o LibreHardwareMonitor, com atalho **NotebookAI**. Inicia a coleta na instalação e em cada entrada do usuário no Windows, sem executar o atalho de ativação separadamente. Ao fechar a interface, agente e LHM continuam em segundo plano; o atalho **NotebookAI** reabre o painel.
+
+O LHM instalado serve dados ao agente na porta local 8085. Alguns sensores exigem privilégios administrativos ou drivers; se o Windows impedir o acesso, esses sensores podem ficar indisponíveis mesmo com o programa empacotado. O WebView2 Runtime é requisito para a interface. Após gerar o MSI, execute `packaging\Test-Msi.ps1` e verifique em um Windows real instalação, fechamento da janela, reinício e desinstalação.
+
+O instalador contém o LHM quando o build é feito sem `-SkipLhm`. Caso o download falhe, forneça o ZIP oficial com `-LhmZip <arquivo>`; a compilação confere seu SHA-256 com `packaging\lhm.sha256`.
