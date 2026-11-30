@@ -279,7 +279,7 @@ class Api:
         c = Config()
         tasks = self._tasks()
         agent = self._probe.read()
-        return {"agent": agent, "tasks": tasks, "lhm_url": c.lhm_url, "root": str(self._root), "db_health": self._hist.health(),
+        return {"agent": agent, "tasks": tasks, "autostart": diag._msi_startup(), "lhm_url": c.lhm_url, "root": str(self._root), "db_health": self._hist.health(),
                 "prefs": paths.load_prefs(), "exports": str(paths.exports_dir(self._root)),
                 "db": {"path": str(self._hist.db_path), "size_mb": (self._hist.db_path.stat().st_size / 1048576
                                                                    if self._hist.db_path.exists() else None), **self._hist.counts()},
@@ -345,6 +345,10 @@ class Api:
     def start_agent(self) -> dict:
         if not sysinfo.IS_WIN:
             return {"ok": False, "error": "disponível apenas no Windows"}
+        if getattr(sys, "frozen", False):
+            from gui.background import ensure_installed
+            started = ensure_installed(self._root)
+            return {"ok": started.get("agent") is True, "error": str(started.get("agent") or "Agent não encontrado")}
         try:
             p = subprocess.run(["schtasks", "/Run", "/TN", TASKS[0]], capture_output=True, text=True,
                                creationflags=0x08000000, timeout=10)
