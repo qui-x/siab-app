@@ -23,9 +23,10 @@ R.config = {
       <div class="card"><div class="mb-1 text-[16px] text-slate-100">Agent e início automático</div>
         ${rowKV("Agent", a.running ? `<span class="chip border-emerald-400/40 text-emerald-300">Em execução</span> PID ${a.pid}` : '<span class="chip border-red-400/40 text-red-300">Parado</span>')}
         ${a.running ? rowKV("Em execução desde", dFull(a.since)) + rowKV("Consumo do Agent", `${nf(a.cpu_pct, 1)}% de CPU${dot}${nf(a.rss_mb, 0)} MB`) : ""}
-        ${Object.entries(s.tasks).map(([t, v]) => rowKV("Tarefa " + esc(t), yn(v))).join("")}
-        <div class="mt-3 flex gap-2"><button id="c-start" class="btn btn-sm">${ico("play", "h-4 w-4")}Iniciar Agent</button></div>
-        <div class="mt-3 text-[12px] leading-relaxed text-slate-400">Ativar ou desativar o início automático é feito pelo instalador ou pelo script Ativar-Inicio-Automatico.cmd (pasta scripts do programa), que exige administrador.</div></div>
+        ${rowKV("Início automático com o Windows", s.autostart ? '<span class="chip border-emerald-400/40 text-emerald-300">Configurado pelo instalador</span>' : '<span class="chip border-amber-400/40 text-amber-300">Não configurado</span>')}
+        ${s.autostart ? "" : Object.entries(s.tasks).map(([t, v]) => rowKV("Tarefa " + esc(t), yn(v))).join("")}
+        ${a.running ? "" : `<div class="mt-3 flex gap-2"><button id="c-start" class="btn btn-sm">${ico("play", "h-4 w-4")}Iniciar Agent</button></div>`}
+        <div class="mt-3 text-[12px] leading-relaxed text-slate-400">O instalador inicia o Agent e o LibreHardwareMonitor e os registra no início do Windows.</div></div>
       <div class="card"><div class="mb-1 text-[16px] text-slate-100">LibreHardwareMonitor</div>${rowKV("Endereço dos sensores", esc(s.lhm_url))}
         <div class="mt-3 flex items-center gap-3"><button id="c-test" class="btn btn-sm">Testar conexão</button><span id="c-test-r" class="text-[13px] text-slate-300"></span></div>
         <div class="mt-3 text-[12px] leading-relaxed text-slate-400">O LHM precisa estar em execução como administrador, com o Remote Web Server ligado, para fornecer temperaturas e potência da CPU.</div></div>
@@ -44,7 +45,7 @@ R.config = {
         <span id="lg-meta" class="ml-auto text-[12px] text-slate-400"></span><button id="lg-copy" class="btn btn-sm">${ico("copy", "h-4 w-4")}Copiar</button><button id="lg-fold" class="btn btn-sm">${ico("folder", "h-4 w-4")}Pasta</button></div>
         <pre id="lg-view" class="max-h-[380px] min-h-[120px] overflow-auto whitespace-pre rounded-lg bg-black/30 p-3 text-[12px] leading-relaxed text-slate-200 select-text"></pre></div></div>`;
     $("#c-fold").addEventListener("click", () => api.open_path(s.root)); $("#c-exp").addEventListener("click", () => api.open_path(s.exports)); $("#lg-fold").addEventListener("click", () => api.open_path(s.root + (s.root.includes("\\") ? "\\Logs" : "/Logs")));
-    $("#c-start").addEventListener("click", async () => { const r = await api.start_agent(); toast(r.ok ? "Pedido de início enviado ao Agendador de Tarefas" : "Não foi possível iniciar: " + (r.error || "")); });
+    $("#c-start")?.addEventListener("click", async () => { const r = await api.start_agent(); toast(r.ok ? "Agent iniciado; verificando leituras..." : "Não foi possível iniciar: " + (r.error || "")); });
     $("#c-test").addEventListener("click", async () => {
       $("#c-test-r").textContent = "Testando..."; const r = await api.test_lhm("");
       $("#c-test-r").innerHTML = r.ok ? `<span class="text-emerald-300">OK</span>: ${r.sensors} sensores, ${r.mapped} mapeados${r.cpu_temp ? "" : ' <span class="text-amber-300">(sem temperatura de CPU: LHM sem administrador?)</span>'}` : `<span class="text-red-300">Falhou</span>: ${esc(r.error)}`;
