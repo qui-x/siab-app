@@ -80,13 +80,13 @@ R.painel = {
     $("#v-ssd").textContent = pct(S.util); $("#sp-ssd").innerHTML = spark(L.spark.ssd, COLORS.cpu);
     $("#f-ssd").innerHTML = `Leitura: ${nf(S.read_mbps, 0)} MB/s${dot}Escrita: ${nf(S.write_mbps, 0)} MB/s${dot}Temp.: ${S.temp == null ? "N/D" : nf(S.temp, 0) + " °C"}`;
     // bateria
-    $("#v-bat").textContent = pct(B.pct); $("#bat-bar").style.width = (B.pct ?? 0) + "%";
+    $("#v-bat").textContent = B.applicable === false ? "Sem bateria" : pct(B.pct); $("#bat-bar").style.width = (B.pct ?? 0) + "%";
     let l1 = "Restante: N/D";
     if (B.ac === true && B.pct != null && B.pct >= 99) l1 = "Carregada, na tomada";
     else if (B.ac === true) l1 = B.to_full_s ? `Carga completa em ~ ${dur(B.to_full_s)} (cálculo)` : "Carregando";
     else if (B.remaining_s) l1 = `Restante: ~ ${dur(B.remaining_s)}`;
-    $("#bat-l1").textContent = l1;
-    $("#bat-l2").innerHTML = `Capacidade Atual: ${B.full_wh == null ? "N/D" : nf(B.full_wh, 1) + " Wh"} <span class="ml-1 cursor-help text-slate-400" title="${B.design_wh ? "Projeto: " + nf(B.design_wh, 1) + " Wh" : ""}${B.health_pct != null ? " • Saúde: " + nf(B.health_pct, 0) + "%" : ""}">${ico("info", "inline h-4 w-4 align-[-3px]")}</span>`;
+    $("#bat-l1").textContent = B.applicable === false ? "Computador sem bateria instalada" : l1;
+    $("#bat-l2").innerHTML = B.applicable === false ? "" : `Capacidade Atual: ${B.full_wh == null ? "N/D" : nf(B.full_wh, 1) + " Wh"} <span class="ml-1 cursor-help text-slate-400" title="${B.design_wh ? "Projeto: " + nf(B.design_wh, 1) + " Wh" : ""}${B.health_pct != null ? " • Saúde: " + nf(B.health_pct, 0) + "%" : ""}">${ico("info", "inline h-4 w-4 align-[-3px]")}</span>`;
     // sistema
     $("#sys-os").textContent = L.system.os; $("#sys-b").textContent = "Build: " + L.system.build; $("#sys-c").textContent = L.system.cpu_name || "";
     // primeiro plano
