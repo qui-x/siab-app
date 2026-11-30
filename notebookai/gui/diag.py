@@ -137,10 +137,10 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
     lw = db_health.get("last_write")
     if st == "ok" and lw:
         age = time.time() - lw
-        st2 = "ok" if (age < 600 or not run_) else "warn"
-        out.append(item("db_fresh", "Banco recebeu gravação recente", st2,
-                        f"última alteração do arquivo há {age / 60:.0f} min (heurística: o Agent só grava quando algo muda)",
-                        "" if st2 == "ok" else "Agent em execução sem gravar há mais de 10 min: pode ser carga estável ou falha; confira Logs/."))
+        st2 = "ok" if age < 600 else "na"
+        out.append(item("db_fresh", "Última gravação concluída no banco", st2,
+                        f"última alteração do arquivo há {age / 60:.0f} min; intervalos ainda abertos ficam na memória até mudar o estado",
+                        "" if st2 == "ok" else "O horário do arquivo não prova falha: confira o histórico após uma mudança de aplicativo ou desligamento."))
     port = urllib.parse.urlsplit(lhm_url).port or 8085
     hosts = _listen_hosts(port)
     if hosts is None:
@@ -160,7 +160,7 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
         if blocked:
             detail += "; regra de entrada NotebookAI bloqueia acesso pela rede"
         out.append(item("exposure", f"Exposição da porta {port}", status, detail,
-                        "Configure listenerIp=127.0.0.1 no LHM; confirme que o acesso pela rede está bloqueado." if status == "warn" else ""))
+                        "Instale a versão atual do NotebookAI e confirme a regra de bloqueio da porta 8085 no Firewall do Windows." if status == "warn" else ""))
     try:
         free = shutil.disk_usage(root if Path(root).exists() else Path(root).anchor or "/").free / 2**30
         out.append(item("disk", "Espaço livre na pasta de dados", "ok" if free > 1 else "warn", f"{free:.1f} GB livres", "" if free > 1 else "Libere espaço: o banco cresce com o uso."))
