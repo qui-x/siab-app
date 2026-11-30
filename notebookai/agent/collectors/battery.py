@@ -115,7 +115,14 @@ class BatteryCollector(Collector):
         winapi.require_windows()
         sps = winapi.system_power_status()
         if self.dev is None:
-            self.dev = winapi.BatteryDevice()
+            try:
+                self.dev = winapi.BatteryDevice()
+            except Unavailable as e:
+                if "nenhuma bateria encontrada" in str(e).lower():
+                    return CollectorResult(self.name, readings=[], data={
+                        "applicable": False, "batteries_found": 0,
+                        "reason": "Este computador não possui bateria detectável."})
+                raise
         try:
             info = self.dev.information()
             st = self.dev.status()
