@@ -36,7 +36,19 @@ def main():
                     drawer_width = page.locator("#drawer").evaluate("el => el.getBoundingClientRect().width")
                     assert drawer_width <= width, (width, drawer_width)
                     assert page.locator("#sens-body").count() == 1
-                    print(f"OK viewport {width}px, gaveta {drawer_width:.0f}px")
+                    page.locator("#drawer-x").click()
+                    for section in ("historico", "apps", "eventos", "config", "sobre", "painel"):
+                        page.locator(f'#nav [data-p="{section}"]').click()
+                        page.wait_for_timeout(450)
+                        assert page.locator("#content").inner_text().strip(), (width, section, "conteúdo vazio")
+                        measured = page.evaluate("""() => ({
+                            document: document.documentElement.scrollWidth,
+                            content: document.querySelector('#content').scrollWidth,
+                            available: document.querySelector('#content').clientWidth
+                        })""")
+                        assert measured["document"] <= width + 1, (width, section, measured)
+                        assert measured["content"] <= measured["available"] + 1, (width, section, measured)
+                    print(f"OK viewport {width}px, seis paineis e gaveta {drawer_width:.0f}px")
                     page.close()
             finally:
                 browser.close()
