@@ -124,11 +124,12 @@ def main(argv=None) -> int:
         api = Api(root)
         window = webview.create_window(
             "NotebookAI", url=str(web_dir() / "index.html"), js_api=api, width=1440, height=900, min_size=(720, 560),
-            frameless=True, easy_drag=False, background_color="#050f17", text_select=False)
+            resizable=True, frameless=False, background_color="#050f17", text_select=False)
         api._attach(window)
         window.events.closed += api._shutdown
         guilog.log.info("GUI iniciada | dados em %s | WebView2 %s", root, webview2_version())
-        webview.start(api._start, debug=args.debug)
+        icon = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "assets" / "NotebookAI.ico"
+        webview.start(api._start, debug=args.debug, icon=str(icon) if icon.is_file() else None)
         return 0
     except Exception:  # noqa: BLE001
         import traceback
