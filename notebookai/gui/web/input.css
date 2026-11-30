@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@source "./index.html";
+@source "./core.js";
+@source "./painel.js";
+@source "./historico.js";
+@source "./apps.js";
+@source "./eventos.js";
+@source "./config.js";
+@source "./main.js";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --color-ink: #050f17;
+  --color-panel: #0a2230;
+  --color-cy: #22d3ee;
+  --color-cy-soft: #4fd1e5;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-crit: #f87171;
+  --color-viol: #a78bfa;
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body {
+    @apply bg-ink font-sans text-slate-200 antialiased select-none overflow-hidden;
+    background:
+      radial-gradient(900px 520px at 6% 104%, rgba(20,184,166,.20), transparent 62%),
+      radial-gradient(760px 480px at 100% -8%, rgba(14,116,144,.26), transparent 58%),
+      radial-gradient(520px 360px at 55% 40%, rgba(8,47,73,.30), transparent 70%),
+      linear-gradient(160deg, #071a26 0%, #04101a 58%, #061722 100%);
+  }
+  * { scrollbar-width: thin; scrollbar-color: rgba(125,211,252,.28) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(125,211,252,.22); border-radius: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  select, input { color-scheme: dark; }
+}
+
+@layer components {
+  .frame { @apply absolute inset-0 rounded-[14px] border border-cyan-300/30; box-shadow: inset 0 0 40px rgba(34,211,238,.05), 0 0 24px rgba(34,211,238,.08); pointer-events: none; }
+  .card { @apply rounded-xl border border-sky-300/15 bg-[#0a2230]/60 p-3.5; box-shadow: 0 8px 24px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.03); backdrop-filter: blur(4px); }
+  .nav-item { @apply relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg pl-5 pr-3 text-[15px] text-slate-300 transition-colors hover:bg-white/5 hover:text-white; }
+  .nav-item.active { @apply text-white; background: linear-gradient(90deg, rgba(34,211,238,.20), rgba(34,211,238,.04) 70%, transparent); }
+  .nav-item.active::before { content: ""; @apply absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full bg-cy; box-shadow: 0 0 10px rgba(34,211,238,.8); }
+  .ico { @apply inline-block shrink-0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .btn { @apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-sky-300/25 bg-sky-300/5 px-3.5 text-[13px] text-slate-100 transition-colors hover:bg-sky-300/15; }
+  .btn-sm { @apply h-8 px-3 text-xs; }
+  .field { @apply h-9 rounded-lg border border-sky-300/25 bg-[#071a26] px-3 text-[13px] text-slate-100 outline-none focus:border-cyan-300/60; }
+  .lbl { @apply text-[12px] text-slate-400; }
+  .th { @apply sticky top-0 bg-[#0b2a3a] px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400; }
+  .td { @apply border-t border-sky-300/10 px-3 py-2 text-[13px] text-slate-200; }
+  .chip { @apply inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium; }
+  .bar-track { @apply h-2 w-full overflow-hidden rounded-full bg-slate-700/50; }
+}
+
+@media (max-height: 800px) { .nav-item { height: 38px; } }

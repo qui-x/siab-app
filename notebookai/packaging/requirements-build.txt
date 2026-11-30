@@ -1,0 +1,4 @@
+# Dependencias de BUILD (instaladas num venv isolado em packaging\.work\venv). O requirements.txt do projeto nao e alterado.
+-r ../requirements.txt
+-r ../requirements-gui.txt
+pyinstaller==6.11.1
