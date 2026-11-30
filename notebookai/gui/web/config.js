@@ -101,7 +101,7 @@ R.sobre = {
       <div class="card"><div class="mb-1 text-[16px] text-slate-100">Versões e licenças</div>${rowKV("Programa", "v" + esc(a.version))}${rowKV("Esquema do banco", esc(a.schema || "N/D"))}${rowKV("Python", esc(a.python))}
         <div class="mt-3 text-[12px] leading-relaxed text-slate-400">O LibreHardwareMonitor é distribuído sem modificações sob a licença MPL-2.0 (github.com/LibreHardwareMonitor/LibreHardwareMonitor); somente o arquivo LibreHardwareMonitor.config vem pré-configurado. Os avisos completos estão em THIRD-PARTY-NOTICES.txt.</div>
         <div class="mt-3"><button id="s-copy" class="btn btn-sm">${ico("copy", "h-4 w-4")}Copiar informações para suporte</button></div></div>
-      <div class="card col-span-2"><div class="mb-2 text-[16px] text-slate-100">O que é medido, calculado, estimado ou indisponível</div><table class="w-full border-collapse"><tbody>
+      <div class="card col-span-2"><div class="mb-2 text-[16px] text-slate-100">O que é medido, calculado, estimado ou indisponível</div><div class="max-w-full overflow-x-auto"><table class="w-full border-collapse"><tbody>
         ${cls("Uso de CPU, GPU, RAM, SSD", "border-emerald-400/40 text-emerald-300", ["Medido", "Contadores do Windows (PDH) e LibreHardwareMonitor."])}
         ${cls("Temperaturas, potência, clocks", "border-emerald-400/40 text-emerald-300", ["Medido", "LibreHardwareMonitor (CPU exige LHM como administrador)."])}
         ${cls("Clock médio da CPU", "border-sky-400/40 text-sky-300", ["Calculado", "Média dos clocks por núcleo informados pelo LHM."])}
@@ -110,7 +110,7 @@ R.sobre = {
         ${cls("Temperatura da GPU Intel integrada", "border-slate-500/50 text-slate-300", ["Indisponível", "O LHM não expõe sensor de temperatura para esta GPU."])}
         ${cls("Limitação térmica (throttling), PL1/PL2", "border-slate-500/50 text-slate-300", ["Indisponível", "O LHM não expõe esses indicadores; o Agent registra apenas temperatura muito alta."])}
         ${cls("Início e fim de processos", "border-slate-500/50 text-slate-300", ["Não gravado", "O Agent grava o aplicativo em primeiro plano por intervalo, não sessões de processo."])}
-      </tbody></table></div></div>`;
+      </tbody></table></div></div></div>`;
     $("#s-rep").addEventListener("click", runDiagnosticReport);
     $("#s-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(JSON.stringify(a, null, 2)); toast("Informações copiadas"); } catch (e) { toast("Não foi possível copiar automaticamente"); } });
   },
