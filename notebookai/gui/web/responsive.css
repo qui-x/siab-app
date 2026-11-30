@@ -55,3 +55,16 @@ html, body { min-width: 0; }
   #nav { gap: 2px; }
   #nav .nav-item { min-height: 34px; height: 34px; }
 }
+
+/* A moldura, o título e os controles agora pertencem à janela nativa do Windows. */
+#app-grid { grid-template-rows: 0 minmax(0, 1fr) 34px; }
+#app-grid > header { display: none; }
+#drawer { top: 0 !important; }
+#content .card { overflow-wrap: anywhere; }
+#content .card:has(#lg-view) > .mb-2,
+#content .card:has(#dg-list) > .mb-1 { flex-wrap: wrap; }
+#lg-q { max-width: 100%; }
+@media (max-width: 900px) {
+  #content > .mb-3.flex.items-end { flex-wrap: wrap; gap: 10px; }
+  #content > .mb-3.flex.items-end > div { min-width: 0; }
+}
