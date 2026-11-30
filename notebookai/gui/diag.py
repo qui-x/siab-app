@@ -68,10 +68,13 @@ def _lhm_firewall_block(port: int):
         return False
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
-                            "(Get-NetFirewallRule -Name 'NotebookAI-LHM-Block-Remote-8085' -ErrorAction SilentlyContinue | "
-                            "Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' }).Count"],
+                            "$r = Get-NetFirewallRule -Name 'NotebookAI-LHM-Block-Remote-8085' -ErrorAction SilentlyContinue; "
+                            "if ($r -and $r.Enabled -eq 'True' -and $r.Direction -eq 'Inbound' -and $r.Action -eq 'Block' "
+                            "-and @(Get-NetFirewallPortFilter -AssociatedNetFirewallRule $r | "
+                            "Where-Object { $_.Protocol -eq 'TCP' -and $_.LocalPort -eq '8085' }).Count -gt 0) "
+                            "{ Write-Output 'BLOCKED' }"],
                            capture_output=True, text=True, timeout=8, creationflags=0x08000000)
-        return p.returncode == 0 and p.stdout.strip() not in ("", "0")
+        return p.returncode == 0 and p.stdout.strip() == "BLOCKED"
     except (OSError, subprocess.SubprocessError):
         return False
 
