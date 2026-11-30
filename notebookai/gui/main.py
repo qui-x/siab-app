@@ -75,6 +75,9 @@ def selftest(root: Path) -> int:
     except Exception as e:  # noqa: BLE001
         res["pywebview_error"] = f"{type(e).__name__}: {e}"
     res["webview2"] = webview2_version()
+    if sys.platform == "win32":
+        from gui.diag import _lhm_firewall_block
+        res["firewall_block_8085"] = _lhm_firewall_block(8085)
     txt = json.dumps(res, indent=2, ensure_ascii=False)
     try:                                         # o .exe da GUI nao tem console: o resultado tambem vai para um arquivo
         from gui.paths import user_dir
