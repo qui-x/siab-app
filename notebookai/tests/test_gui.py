@@ -168,6 +168,33 @@ def test_live_states_and_active():
     print("OK    test_live_states_and_active (wait / ok / partial / stopped; pausa propaga ao motor)")
 
 
+def test_desktop_battery_is_not_a_failure():
+    from agent import winapi
+    from agent.collectors.battery import BatteryCollector
+    from agent.readings import Unavailable
+    original_require, original_device = winapi.require_windows, winapi.BatteryDevice
+    try:
+        winapi.require_windows = lambda: None
+        def no_battery():
+            raise Unavailable("nenhuma bateria encontrada (SetupAPI nao listou dispositivos)")
+        winapi.BatteryDevice = no_battery
+        result = BatteryCollector().run()
+        assert result.status == "OK" and result.data["applicable"] is False
+        f = frame()
+        f.results["Battery API"] = result
+        a = Api(Path(tempfile.mkdtemp()), StubEngine(f))
+        a._probe.read = lambda: {"running": True, "pid": 1, "since": time.time(), "cpu_pct": 0.0, "rss_mb": 10.0}
+        live = a.live()
+        assert live["state"]["level"] == "ok" and live["battery"]["applicable"] is False
+        def broken_device():
+            raise Unavailable("CreateFile na bateria falhou")
+        winapi.BatteryDevice = broken_device
+        assert BatteryCollector().run().status != "OK"
+    finally:
+        winapi.require_windows, winapi.BatteryDevice = original_require, original_device
+    print("OK    test_desktop_battery_is_not_a_failure")
+
+
 def test_diagnostics_structure():
     root = seeded(1)
     a = Api(root, StubEngine(frame())); a._probe.read = lambda: {"running": True, "pid": 7, "since": time.time(), "cpu_pct": 0.1, "rss_mb": 40.0}
@@ -219,5 +246,5 @@ def test_icons_png_and_api_surface():
 if __name__ == "__main__":
     for t in (test_describe_event_and_glossary, test_history_buckets_and_pagination, test_interval_and_app_detail, test_events_grouping_and_context,
               test_health_states, test_export_range_and_prefs, test_logs_and_open_path_safety, test_live_states_and_active,
-              test_diagnostics_structure, test_pawnio_only_alerts_with_evidence, test_icons_png_and_api_surface):
+              test_desktop_battery_is_not_a_failure, test_diagnostics_structure, test_pawnio_only_alerts_with_evidence, test_icons_png_and_api_surface):
         t()
