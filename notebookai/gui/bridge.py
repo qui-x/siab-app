@@ -113,7 +113,8 @@ class Api:
                "temp": _first(rd, "ssd.temp_c"), "life_pct": _first(rd, "ssd.life_remaining_pct")}
         ac = rd.get("battery.ac")
         bres = res.get("Battery API")
-        bat = {"pct": _first(rd, "battery.pct", "battery.lhm.charge_pct"),
+        bat = {"applicable": not (bres and bres.status == "OK" and bres.data.get("applicable") is False),
+               "pct": _first(rd, "battery.pct", "battery.lhm.charge_pct"),
                "ac": None if ac is None or ac.value is None else bool(ac.value),
                "status": (bres.data.get("status") if bres and bres.status == "OK" else None),
                "remaining_s": _first(rd, "battery.est_remaining_s_windows", "battery.est_remaining_s_ioctl", "battery.est_remaining_s_calc"),
