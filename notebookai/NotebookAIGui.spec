@@ -13,7 +13,7 @@ a = Analysis(
     ['NotebookAI.py'],
     pathex=['.'],
     binaries=[],
-    datas=[('gui/web', 'gui/web')],
+    datas=[('gui/web', 'gui/web'), ('assets/NotebookAI.ico', 'assets')],
     hiddenimports=hidden,
     hookspath=[],
     hooksconfig={},
