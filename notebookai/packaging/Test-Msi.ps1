@@ -258,6 +258,12 @@ $autoRun = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVers
 if ($autoRun -notlike '*Start-Background.vbs*') { throw 'Inicio automatico nao foi registrado pelo MSI.' }
 $testGui = Start-Process -FilePath $guiExe -ArgumentList '--selftest' -Wait -PassThru
 if ($testGui.ExitCode -ne 0) { throw "GUI --selftest falhou: $($testGui.ExitCode)" }
+$selftestFile = Join-Path $env:APPDATA 'NotebookAI\selftest.json'
+Require-File $selftestFile 'resultado do diagnostico da GUI'
+$selftestResult = Get-Content -LiteralPath $selftestFile -Raw | ConvertFrom-Json
+if ($selftestResult.firewall_block_8085 -ne $true) {
+    throw 'A GUI nao confirmou a regra de bloqueio TCP da porta 8085.'
+}
 
 $backgroundDeadline = (Get-Date).AddSeconds(25)
 do {
