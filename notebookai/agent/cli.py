@@ -499,7 +499,7 @@ def run_monitor(args) -> int:
             rec.feed(to_sample(f), extra)
             # --- bateria: snapshots e validacao da design capacity ---
             b = f.results.get("Battery API")
-            if b and b.status == "OK" and "Battery API" in f.ran:
+            if b and b.status == "OK" and b.data.get("applicable") is not False and b.data.get("status") is not None and "Battery API" in f.ran:
                 v = {k: f.readings[k].value for k in ("battery.design_mwh", "battery.full_mwh",
                                                        "battery.remaining_mwh", "battery.voltage_mv",
                                                        "battery.rate_mw", "battery.cycles", "battery.health_pct")
