@@ -1,5 +1,6 @@
 """Confere adaptação da interface no Edge do runner Windows."""
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
@@ -11,8 +12,16 @@ from playwright.sync_api import sync_playwright
 
 def main():
     root = tempfile.mkdtemp(prefix="notebookai-viewport-")
+    fake_program_files = Path(tempfile.mkdtemp(prefix="notebookai-legacy-program-files-"))
+    # Simulate a previous installation, outside the canonical runtime.
+    legacy_logs = fake_program_files / "NotebookAI" / "NotebookAI_runtime" / "Logs"
+    legacy_logs.mkdir(parents=True)
+    (legacy_logs / "2026-01-01.txt").write_text("historico antigo", encoding="utf-8")
+    env = dict(os.environ)
+    env["ProgramFiles"] = str(fake_program_files)
+    env["ProgramFiles(x86)"] = str(fake_program_files)
     server = subprocess.Popen([sys.executable, "-m", "gui.devserver", "--demo", "--root", root],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     try:
         for _ in range(50):
             try:
@@ -48,6 +57,17 @@ def main():
                         })""")
                         assert measured["document"] <= width + 1, (width, section, measured)
                         assert measured["content"] <= measured["available"] + 1, (width, section, measured)
+                        if section == "config":
+                            page.locator("#legacy-card").wait_for(timeout=10000)
+                            page.locator(".li-confirm").wait_for(timeout=10000)
+                            assert "1 TXT" in page.locator("#li-sources").inner_text()
+                            if width == 1440:
+                                assert page.locator(".li-import").is_disabled()
+                                page.locator(".li-confirm").check()
+                                assert page.locator(".li-import").is_enabled()
+                                page.locator(".li-import").click()
+                                page.get_by_text("Importação solicitada.", exact=False).wait_for(timeout=10000)
+                                assert page.locator(".li-import").is_disabled()
                     print(f"OK viewport {width}px, seis paineis e gaveta {drawer_width:.0f}px")
                     page.close()
             finally:
@@ -59,3 +79,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

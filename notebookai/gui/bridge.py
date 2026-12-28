@@ -377,6 +377,27 @@ class Api:
     def run_diagnostic(self) -> dict:
         return diag.run_agent_diagnostic()
 
+    def legacy_preview(self) -> dict:
+        from agent.legacy_import import preview, status
+        try:
+            return {"ok":True, "sources":preview(self._root), "status":status(self._root)}
+        except Exception as e:
+            return {"ok":False,"error":str(e)}
+
+    def legacy_import(self, source_id: str) -> dict:
+        from agent.legacy_import import request
+        try:
+            return request(self._root, source_id)
+        except Exception as e:
+            return {"ok":False,"error":str(e)}
+
+    def legacy_import_status(self) -> dict:
+        from agent.legacy_import import status
+        try:
+            return status(self._root)
+        except Exception as e:
+            return {"state":"error","error":str(e)}
+
     def logs_list(self) -> list:
         d = self._root / "Logs"
         if not d.exists():

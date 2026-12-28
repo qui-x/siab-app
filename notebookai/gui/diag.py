@@ -140,12 +140,15 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
                             "" if good else "Falha registrada. Os dados pendentes serao reenviados automaticamente."))
     except (OSError, ValueError, KeyError, TypeError):
         out.append(item("agent_heartbeat", "Atividade real do Agent", "warn" if run_ else "na",
-                        "Heartbeat indisponivel; confirme a versao 0.3.2 do Agent."))
-    from common.runtime import legacy_roots
-    old = [str(p) for p in legacy_roots() if p != root and p.exists()]
+                        "Heartbeat indisponivel; confirme a versao 0.3.3 do Agent."))
+    from agent.legacy_import import sources, imported_sources
+    old = sources(root)
     if old:
-        out.append(item("legacy_data", "Dados em pasta antiga", "warn", "; ".join(old),
-                        "Arquivos preservados; nao foram mesclados automaticamente."))
+        complete = set(old) <= imported_sources(root)
+        out.append(item("legacy_data", "Histórico de pasta antiga", "ok" if complete else "warn",
+                        "; ".join(str(p) for p in old.values()),
+                        "Originais preservados. Veja o resultado em Recuperar histórico." if complete else
+                        "Use Recuperar histórico nas Configurações para revisar e importar."))
     msi_startup = _msi_startup()
     if msi_startup:
         out.append(item("startup", "Início automático", "ok", "NotebookAI registrado no início do Windows pelo instalador"))

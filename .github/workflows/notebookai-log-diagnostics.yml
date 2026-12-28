@@ -2,7 +2,7 @@ name: NotebookAI long-duration log diagnostics
 
 on:
   push:
-    branches: [notebookai/diagnose-log-persistence, notebookai/log-recovery-0.3.2]
+    branches: [notebookai/diagnose-log-persistence, notebookai/log-recovery-0.3.2, notebookai/legacy-import-0.3.3]
     paths:
       - 'notebookai/**'
       - '.github/workflows/notebookai-log-diagnostics.yml'
@@ -32,6 +32,12 @@ jobs:
           python tests/test_logic.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/test_log_recovery.py
+      - name: Verify legacy import, backups, deduplication and TXT retry
+        working-directory: notebookai
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          python tests/test_legacy_import.py
       - name: Verify stuck-process watchdog on Windows
         working-directory: notebookai
         shell: pwsh
@@ -41,6 +47,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NotebookAI-log-persistence-diagnostic
-          path: notebookai/log-persistence-report.json
+          path: |
+            notebookai/log-persistence-report.json
+            notebookai/legacy-import-report.json
           if-no-files-found: warn
           retention-days: 14
