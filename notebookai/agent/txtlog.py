@@ -56,13 +56,18 @@ class DailyLog:
         self._ensure_dir()
         p = self._path(ts)
         marker = ("# NAI-record:" + key + "\n").encode("ascii")
+        separator = ""
         if p.is_file():
             # The completion marker is last; a restart after a full append is idempotent.
             with p.open("rb") as f:
                 if any(line == marker for line in f):
                     return
+                if f.tell():
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":
+                        separator = "\n"
         new = not p.exists()
-        header = time.strftime("%Y-%m-%d", time.localtime(ts)) + "\n\n" if new else ""
+        header = time.strftime("%Y-%m-%d", time.localtime(ts)) + "\n\n" if new else separator
         data = (header + text.rstrip("\n") + "\n").encode("utf-8") + marker + b"\n"
         with p.open("ab") as f:
             f.write(data)

@@ -58,7 +58,9 @@ def selftest(root: Path) -> int:
     try:
         from gui.bridge import Api
         res["api_methods"] = len([m for m in dir(Api) if not m.startswith("_")])
-        res["db_health"] = Api(root).settings()["db_health"]
+        api = Api(root)
+        res["db_health"] = api.settings()["db_health"]
+        res["legacy_import_available"] = api.legacy_preview().get("ok") is True
     except Exception as e:  # noqa: BLE001
         res["bridge_error"] = f"{type(e).__name__}: {e}"
     try:
@@ -77,7 +79,7 @@ def selftest(root: Path) -> int:
     except OSError:
         pass
     print(txt)
-    ok = all(res["web_files"].values()) and "bridge_error" not in res and "pywebview_error" not in res and res["webview2"] is not None
+    ok = all(res["web_files"].values()) and res.get("legacy_import_available") is True and "bridge_error" not in res and "pywebview_error" not in res and res["webview2"] is not None
     return 0 if ok else 2
 
 

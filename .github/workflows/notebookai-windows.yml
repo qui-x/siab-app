@@ -2,7 +2,7 @@ name: NotebookAI Windows installer
 
 on:
   push:
-    branches: [notebookai/windows-installer, notebookai/log-recovery-0.3.2]
+    branches: [notebookai/windows-installer, notebookai/log-recovery-0.3.2, notebookai/legacy-import-0.3.3]
     paths:
       - 'notebookai/**'
       - '.github/workflows/notebookai-windows.yml'
@@ -39,11 +39,11 @@ jobs:
           python tests/test_responsive_windows.py
       - name: Construir MSI incluindo o LibreHardwareMonitor
         shell: pwsh
-        run: ./notebookai/packaging/Build-Msi.ps1 -Version 0.3.2 -SkipSmoke
+        run: ./notebookai/packaging/Build-Msi.ps1 -Version 0.3.3 -SkipSmoke
       - name: Verificar instalador e executaveis
         shell: pwsh
         run: |
-          $msi = 'notebookai/packaging/output/NotebookAI-0.3.2-x64.msi'
+          $msi = 'notebookai/packaging/output/NotebookAI-0.3.3-x64.msi'
           $gui = 'notebookai/packaging/.work/stage/GUI/NotebookAI.exe'
           $agent = 'notebookai/packaging/.work/stage/NotebookAIAgent.exe'
           $lhm = 'notebookai/packaging/.work/stage/LibreHardwareMonitor/LibreHardwareMonitor.exe'
@@ -53,7 +53,7 @@ jobs:
           }
       - name: Instalar, validar funcionamento e desinstalar
         shell: pwsh
-        run: ./notebookai/packaging/Test-Msi.ps1 -MsiPath (Join-Path $env:GITHUB_WORKSPACE 'notebookai\packaging\output\NotebookAI-0.3.2-x64.msi')
+        run: ./notebookai/packaging/Test-Msi.ps1 -MsiPath (Join-Path $env:GITHUB_WORKSPACE 'notebookai\packaging\output\NotebookAI-0.3.3-x64.msi')
       - uses: actions/upload-artifact@v4
         if: always()
         with:

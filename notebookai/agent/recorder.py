@@ -26,6 +26,7 @@ class Recorder:
         self._last_flush = time.time()
         self._last_status = -1e20
         self._needs_retry = True
+        self._last_import_check = -1e20
         self._last_error_at = {}
         self._last_error = ""
         self._memory = {}
@@ -198,6 +199,24 @@ class Recorder:
         except OSError as exc:
             self.error("heartbeat", exc)
 
+    def _check_imports(self):
+        now = time.monotonic()
+        if now-self._last_import_check < 3 or not self.store or not self._db_ok:
+            return
+        self._last_import_check = now
+        try:
+            from agent.legacy_import import process_next
+            def flush():
+                self._needs_retry = True
+                self._flush()
+            job = process_next(self.root, self.store, lambda: self._status(time.time()), flush)
+            if job:
+                self._status(time.time(), force=True)
+                if job.get("state") == "error":
+                    self.error("legacy_import", RuntimeError(job.get("error")))
+        except Exception as exc:
+            self.error("legacy_import", exc)
+
     def feed(self, s: Sample, extra_events=None):
         self._last_sample = s.ts
         events = self.det.check(s) + list(extra_events or [])
@@ -210,6 +229,7 @@ class Recorder:
         if closed or events or (self._needs_retry and not 0 <= s.ts - self._last_flush < self.cfg.flush_secs):
             self._flush()
             self._last_flush = s.ts
+        self._check_imports()
         self._status(s.ts)
 
     def shutdown(self, ts, reason):

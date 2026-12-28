@@ -19,7 +19,7 @@ from common.config import Config
 from common.runtime import default_root
 from gui.singleton import SingleInstance
 
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 
 
 # ----------------------------------------------------------------------
