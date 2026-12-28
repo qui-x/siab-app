@@ -1,6 +1,8 @@
 """Persistencia SQLite (modo WAL). Somente o Agent escreve."""
 import json
 import sqlite3
+import time
+import uuid
 from pathlib import Path
 
 SCHEMA_VERSION = 1
@@ -38,6 +40,9 @@ CREATE TABLE IF NOT EXISTS battery_snapshots(
 CREATE TABLE IF NOT EXISTS system_boots(
     id INTEGER PRIMARY KEY, boot_ts REAL, shutdown_ts REAL,
     shutdown_reason TEXT, clean INTEGER);
+CREATE TABLE IF NOT EXISTS ingested_records(id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS txt_outbox(id TEXT PRIMARY KEY, ts REAL NOT NULL, text TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_txt_outbox ON txt_outbox(ts);
 CREATE INDEX IF NOT EXISTS ix_intervals_start ON intervals(start_ts);
 CREATE INDEX IF NOT EXISTS ix_events_ts ON events(ts, type);
 CREATE INDEX IF NOT EXISTS ix_stats_sensor ON interval_stats(sensor_id, interval_id);
@@ -48,13 +53,21 @@ CREATE INDEX IF NOT EXISTS ix_sessions_app ON app_sessions(app_id, start_ts);
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=NORMAL")
-        self.db.executescript(SCHEMA)
-        self.db.execute("INSERT OR IGNORE INTO meta VALUES('schema_version', ?)",
-                        (str(SCHEMA_VERSION),))
-        self.db.commit()
+        self.db = sqlite3.connect(path, timeout=1.0)
+        try:
+            self.db.execute("PRAGMA busy_timeout=1000")
+            result = self.db.execute("PRAGMA quick_check").fetchone()
+            if result is None or result[0] != "ok":
+                raise CorruptDatabase(str(result))
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=FULL")
+            self.db.executescript(SCHEMA)
+            self.db.execute("INSERT OR IGNORE INTO meta VALUES('schema_version', ?)",
+                            (str(SCHEMA_VERSION),))
+            self.db.commit()
+        except BaseException:
+            self.db.close()
+            raise
         self._sensor_ids: dict[str, int] = {}
         self._app_ids: dict[str, int] = {}
 
@@ -113,7 +126,113 @@ class Store:
     def commit(self):
         self.db.commit()
 
+    def queue_legacy_missing_days(self, log):
+        """One-time upgrade: reconstruct missing daily TXT from committed legacy records.
+        Existing TXT files are not overwritten or assumed to be complete.
+        """
+        if self.meta_get("legacy_txt_recovery_v1"):
+            return 0
+        from agent.txtlog import DailyLog
+        count = 0
+        for iid, start, end, state, app, ac, reason in self.db.execute(
+            "SELECT i.id,i.start_ts,i.end_ts,i.state,a.friendly_name,i.ac,i.close_reason "
+            "FROM intervals i LEFT JOIN apps a ON a.id=i.fg_app_id ORDER BY i.id"
+        ):
+            if log._path(start).is_file():
+                continue
+            stats = {}
+            for key, lo, hi, avg, n in self.db.execute(
+                "SELECT s.key,t.min,t.max,t.avg,t.n FROM interval_stats t "
+                "JOIN sensors s ON s.id=t.sensor_id WHERE t.interval_id=?", (iid,)):
+                if lo is not None and hi is not None and n:
+                    stats[key] = {"min": lo, "max": hi, "n": n, "sum": (avg or 0)*n}
+            closed = {"interval": {"start": start, "end": end, "state": state, "fg_app": app,
+                                   "ac": None if ac is None else str(ac), "reason": reason}, "stats": stats}
+            self.db.execute("INSERT OR IGNORE INTO txt_outbox VALUES(?,?,?)",
+                            ("legacy-i-"+str(iid), start, DailyLog.render_interval(closed)))
+            count += 1
+        for eid, ts, kind, severity, detail in self.db.execute(
+            "SELECT id,ts,type,severity,detail_json FROM events ORDER BY id"
+        ):
+            if log._path(ts).is_file():
+                continue
+            try:
+                detail = json.loads(detail or "{}")
+                if not isinstance(detail, dict):
+                    detail = {"raw": detail}
+            except ValueError:
+                detail = {"raw": detail}
+            self.db.execute("INSERT OR IGNORE INTO txt_outbox VALUES(?,?,?)",
+                            ("legacy-e-"+str(eid), ts, DailyLog.render_event(ts,kind,severity,detail)))
+            count += 1
+        self.meta_set("legacy_txt_recovery_v1", "1")
+        self.commit()
+        return count
+
+    def rollback(self):
+        self.db.rollback()
+        self._sensor_ids.clear()
+        self._app_ids.clear()
+
+    def ingest(self, key, record):
+        if self.db.execute("SELECT 1 FROM ingested_records WHERE id=?", (key,)).fetchone():
+            return
+        payload = record["payload"]
+        if record["kind"] == "interval":
+            iv = dict(payload["interval"])
+            name = iv.get("fg_app")
+            if name:
+                path = record.get("app_path") or name
+                iv["app_id"] = self.app_id(path, path.replace("/", chr(92)).split(chr(92))[-1], name)
+            self.save_interval(iv, payload["stats"], payload["meta"])
+        else:
+            self.save_event(record["ts"], payload["type"], payload["severity"], payload["detail"])
+        self.db.execute("INSERT INTO txt_outbox VALUES(?,?,?)", (key, record["ts"], record["text"]))
+        self.db.execute("INSERT INTO ingested_records VALUES(?)", (key,))
+
+    def outbox(self):
+        return self.db.execute("SELECT id,ts,text FROM txt_outbox ORDER BY rowid").fetchall()
+
+    def mark_exported(self, key):
+        self.db.execute("DELETE FROM txt_outbox WHERE id=?", (key,))
+
+    def outbox_count(self):
+        return self.db.execute("SELECT count(*) FROM txt_outbox").fetchone()[0]
+
     def checkpoint_and_close(self):
-        self.db.commit()
-        self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        self.db.close()
+        try:
+            self.db.commit()
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            self.db.close()
+
+
+class CorruptDatabase(sqlite3.DatabaseError):
+    pass
+
+
+def open_recoverable(path: Path, on_recovery):
+    """Archive confirmed corruption (including sidecars); never archive a merely locked DB."""
+    try:
+        return Store(path)
+    except sqlite3.DatabaseError as exc:
+        code = getattr(exc, "sqlite_errorcode", 0) or 0
+        if not isinstance(exc, CorruptDatabase) and (code & 255) not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            raise
+        if not path.is_file():
+            raise
+        archive = path.parent / "recovery" / (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8])
+        archive.mkdir(parents=True, exist_ok=False)
+        moved = []
+        try:
+            for p in (path, Path(str(path)+"-wal"), Path(str(path)+"-shm")):
+                if p.exists():
+                    dst = archive / p.name
+                    p.rename(dst)
+                    moved.append((p, dst))
+        except OSError:
+            for p, dst in reversed(moved):
+                dst.rename(p)
+            raise
+        on_recovery(f"Banco original preservado em {archive}: {exc}")
+        return Store(path)

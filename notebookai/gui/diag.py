@@ -1,6 +1,7 @@
 """Checklist de saude do NotebookAI. Cada item traz a EVIDENCIA que o originou e o que fazer; nada e deduzido sem prova.
 Status: ok | warn | fail | na (nao aplicavel/nao verificavel neste sistema)."""
 import shutil
+import json
 import re
 import subprocess
 import sys
@@ -125,6 +126,26 @@ def run(root: Path, lhm_url: str, agent: dict, tasks: dict, db_health: dict, liv
     out.append(item("agent", "Agent em execução (gravação)", "ok" if run_ else "fail",
                     f"processo encontrado (PID {agent['pid']}, CPU {agent['cpu_pct']:.1f}%, {agent['rss_mb']:.0f} MB)" if run_ else "nenhum processo do Agent encontrado",
                     "" if run_ else "Inicie o Agent (tarefa NotebookAI-Agent ou Start-Agent-Hidden.vbs). Sem ele nada é gravado."))
+    try:
+        status = json.loads((root / "agent-status.json").read_text(encoding="utf-8"))
+        age = max(0, time.time() - float(status["heartbeat"]))
+        fresh = age < 180 and bool(run_)
+        out.append(item("agent_heartbeat", "Atividade real do Agent", "ok" if fresh else "fail",
+                        f"Heartbeat ha {age:.0f}s | fila local: {status.get('pending', 0)}",
+                        "" if fresh else "O supervisor reinicia o Agent quando a atividade para."))
+        for field, title in (("db_ok", "Gravacao SQLite"), ("txt_ok", "Exportacao TXT")):
+            good = bool(status.get(field))
+            out.append(item(field, title, "ok" if good else "warn",
+                            f"Fila TXT: {status.get('txt_backlog', 0)} | {status.get('last_error') or 'sem erro'}",
+                            "" if good else "Falha registrada. Os dados pendentes serao reenviados automaticamente."))
+    except (OSError, ValueError, KeyError, TypeError):
+        out.append(item("agent_heartbeat", "Atividade real do Agent", "warn" if run_ else "na",
+                        "Heartbeat indisponivel; confirme a versao 0.3.2 do Agent."))
+    from common.runtime import legacy_roots
+    old = [str(p) for p in legacy_roots() if p != root and p.exists()]
+    if old:
+        out.append(item("legacy_data", "Dados em pasta antiga", "warn", "; ".join(old),
+                        "Arquivos preservados; nao foram mesclados automaticamente."))
     msi_startup = _msi_startup()
     if msi_startup:
         out.append(item("startup", "Início automático", "ok", "NotebookAI registrado no início do Windows pelo instalador"))

@@ -1,5 +1,6 @@
 """TXT diario legivel por IA. Anexa intervalos fechados e eventos em ordem."""
-import json
+import os
+import uuid
 import time
 from pathlib import Path
 
@@ -40,21 +41,36 @@ def _hms(ts: float) -> str:
 class DailyLog:
     def __init__(self, logs_dir: Path):
         self.dir = logs_dir
-        self.dir.mkdir(parents=True, exist_ok=True)
+
 
     def _path(self, ts: float) -> Path:
         return self.dir / (time.strftime("%Y-%m-%d", time.localtime(ts)) + ".txt")
 
-    def _append(self, ts: float, text: str):
-        p = self._path(ts)
-        new = not p.exists()
-        with open(p, "a", encoding="utf-8") as f:
-            if new:
-                f.write(time.strftime("%Y-%m-%d", time.localtime(ts)) + "\n\n")
-            f.write(text.rstrip("\n") + "\n\n")
-            f.flush()
+    def _ensure_dir(self):
+        if self.dir.is_file():
+            # Preserve an obstructing legacy file under a unique name.
+            self.dir.rename(self.dir.with_name(self.dir.name + ".blocked-" + uuid.uuid4().hex))
+        self.dir.mkdir(parents=True, exist_ok=True)
 
-    def interval(self, closed: dict):
+    def append_once(self, key: str, ts: float, text: str):
+        self._ensure_dir()
+        p = self._path(ts)
+        marker = ("# NAI-record:" + key + "\n").encode("ascii")
+        if p.is_file():
+            # The completion marker is last; a restart after a full append is idempotent.
+            with p.open("rb") as f:
+                if any(line == marker for line in f):
+                    return
+        new = not p.exists()
+        header = time.strftime("%Y-%m-%d", time.localtime(ts)) + "\n\n" if new else ""
+        data = (header + text.rstrip("\n") + "\n").encode("utf-8") + marker + b"\n"
+        with p.open("ab") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+
+    @staticmethod
+    def render_interval(closed: dict):
         iv, st = closed["interval"], closed["stats"]
         dur = int(iv["end"] - iv["start"])
         app = iv.get("fg_app") or "desconhecido"
@@ -68,8 +84,16 @@ class DailyLog:
         if ac is not None:
             lines.append("Energia: " + ("tomada" if ac == "1" else "bateria"))
         lines.append(f"(corte: {iv['reason']})")
-        self._append(iv["start"], "\n".join(lines))
+        return "\n".join(lines)
+
+    @staticmethod
+    def render_event(ts: float, etype: str, severity: str, detail: dict):
+        d = "; ".join(f"{k}={v}" for k, v in detail.items() if v is not None)
+        return f"[{_hms(ts)}]\nEvento ({severity}): {etype}.\n{d}"
+
+
+    def interval(self, closed: dict):
+        self.append_once(uuid.uuid4().hex, closed["interval"]["start"], self.render_interval(closed))
 
     def event(self, ts: float, etype: str, severity: str, detail: dict):
-        d = "; ".join(f"{k}={v}" for k, v in detail.items() if v is not None)
-        self._append(ts, f"[{_hms(ts)}]\nEvento ({severity}): {etype}.\n{d}")
+        self.append_once(uuid.uuid4().hex, ts, self.render_event(ts, etype, severity, detail))

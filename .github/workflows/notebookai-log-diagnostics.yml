@@ -1,0 +1,46 @@
+name: NotebookAI long-duration log diagnostics
+
+on:
+  push:
+    branches: [notebookai/diagnose-log-persistence, notebookai/log-recovery-0.3.2]
+    paths:
+      - 'notebookai/**'
+      - '.github/workflows/notebookai-log-diagnostics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  persistence:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install runtime dependencies
+        working-directory: notebookai
+        run: python -m pip install -r requirements.txt
+      - name: Simulate 7 and 30 days, restart, and inject storage faults
+        working-directory: notebookai
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = '1'
+          python tests/test_logic.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/test_log_recovery.py
+      - name: Verify stuck-process watchdog on Windows
+        working-directory: notebookai
+        shell: pwsh
+        run: ./tests/test_watchdog_windows.ps1
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotebookAI-log-persistence-diagnostic
+          path: notebookai/log-persistence-report.json
+          if-no-files-found: warn
+          retention-days: 14
