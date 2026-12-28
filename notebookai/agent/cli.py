@@ -16,8 +16,10 @@ from agent.pipeline import Frame, Pipeline, to_sample
 from agent.recorder import Recorder
 from agent.readings import Reading
 from common.config import Config
+from common.runtime import default_root
+from gui.singleton import SingleInstance
 
-VERSION = "0.1.1-dev"
+VERSION = "0.3.2"
 
 
 # ----------------------------------------------------------------------
@@ -460,22 +462,39 @@ def summary_line(f: Frame) -> str:
 
 
 def run_monitor(args) -> int:
+    lock = SingleInstance(Path(args.root) / "agent.lock")
+    if not lock.acquire():
+        print("NotebookAI: Agent ja ativo nesta pasta de dados")
+        return 0
+    try:
+        return _run_monitor_locked(args)
+    finally:
+        lock.release()
+
+
+def _run_monitor_locked(args) -> int:
+    def output(*items):
+        try:
+            print(*items)
+        except (OSError, ValueError):
+            pass
+
     cfg = make_cfg(args)
     root = Path(args.root)
 
     def on_interval(c):
         iv = c["interval"]
-        print(f"   >> intervalo fechado {time.strftime('%H:%M:%S', time.localtime(iv['start']))}–"
+        output(f"   >> intervalo fechado {time.strftime('%H:%M:%S', time.localtime(iv['start']))}–"
               f"{time.strftime('%H:%M:%S', time.localtime(iv['end']))} | {iv['state']} | "
               f"{iv.get('fg_app')} | corte: {iv['reason']}")
 
     def on_event(ts, e):
-        print(f"   !! evento {e['type']} ({e['severity']}) {e['detail']}")
+        output(f"   !! evento {e['type']} ({e['severity']}) {e['detail']}")
 
     rec = Recorder(root, cfg, on_interval, on_event)
     pipe = Pipeline(cfg)
     end = time.time() + args.minutes * 60 if args.minutes else None
-    print(f"NotebookAI monitor — gravando em {root.resolve()} | elevado: {'SIM' if pipe.elevated else 'NAO'} | "
+    output(f"NotebookAI monitor — gravando em {root.resolve()} | elevado: {'SIM' if pipe.elevated else 'NAO'} | "
           f"{'ate Ctrl+C' if end is None else f'{args.minutes} min'}")
     last_print = 0.0
     snap = {"full": None, "status": None, "ts": 0.0}
@@ -486,53 +505,66 @@ def run_monitor(args) -> int:
             end = time.time() + args.minutes * 60             # a espera acima nao consome a duracao pedida
         while end is None or time.time() < end:
             t0 = time.time()
-            f = pipe.tick(t0)
-            for name, old, new, reason in f.status_changes:
-                print(f"   ## {name}: {old or '-'} -> {new}" + (f" ({reason})" if reason else ""))
-            if f.foreground:
-                rec.register_app(f.foreground["friendly"], f.foreground["path"])
-            extra = []
-            for e in f.events:
-                if e["severity"]:
-                    extra.append({"ts": e["ts"], "type": e["type"], "severity": e["severity"],
-                                  "detail": {"provider": e["provider"], "event_id": e["id"], **e["data"]}})
-            rec.feed(to_sample(f), extra)
-            # --- bateria: snapshots e validacao da design capacity ---
-            b = f.results.get("Battery API")
-            if b and b.status == "OK" and b.data.get("applicable") is not False and b.data.get("status") is not None and "Battery API" in f.ran:
-                v = {k: f.readings[k].value for k in ("battery.design_mwh", "battery.full_mwh",
-                                                       "battery.remaining_mwh", "battery.voltage_mv",
-                                                       "battery.rate_mw", "battery.cycles", "battery.health_pct")
-                     if k in f.readings}
-                if (v.get("battery.full_mwh") != snap["full"] or b.data["status"] != snap["status"]
-                        or f.ts - snap["ts"] >= 3600):
-                    ac = f.readings.get("battery.ac")
-                    rec.store.save_battery_snapshot(f.ts, {
-                        "design_mwh": v.get("battery.design_mwh"), "full_mwh": v.get("battery.full_mwh"),
-                        "remaining_mwh": v.get("battery.remaining_mwh"), "voltage_mv": v.get("battery.voltage_mv"),
-                        "rate_mw": v.get("battery.rate_mw"), "status": b.data["status"],
-                        "ac": None if ac is None else int(ac.value), "cycles": v.get("battery.cycles"),
-                        "health_pct": v.get("battery.health_pct")})
-                    snap.update(full=v.get("battery.full_mwh"), status=b.data["status"], ts=f.ts)
-                rc = b.data.get("reference_check")
-                if rc and not discrepancy_checked:
-                    discrepancy_checked = True
-                    if abs(rc["diff_pct"]) >= 1 and rec.store.meta_get("design_discrepancy_logged") != str(rc["detected_mwh"]):
-                        rec._emit(f.ts, {"type": "battery_design_discrepancy", "severity": "info",
-                                         "detail": {k: rc[k] for k in rc}})
-                        rec.store.meta_set("design_discrepancy_logged", rc["detected_mwh"])
-            if t0 - last_print >= args.print_every:
-                print(summary_line(f))
-                last_print = t0
+            try:
+                f = pipe.tick(t0)
+                for name, old, new, reason in f.status_changes:
+                    output(f"   ## {name}: {old or '-'} -> {new}" + (f" ({reason})" if reason else ""))
+                if f.foreground:
+                    rec.register_app(f.foreground["friendly"], f.foreground["path"])
+                extra = []
+                for e in f.events:
+                    if e["severity"]:
+                        extra.append({"ts": e["ts"], "type": e["type"], "severity": e["severity"],
+                                      "detail": {"provider": e["provider"], "event_id": e["id"], **e["data"]}})
+                rec.feed(to_sample(f), extra)
+                # --- bateria: snapshots e validacao da design capacity ---
+                b = f.results.get("Battery API")
+                if rec.store is not None and rec._db_ok and b and b.status == "OK" and b.data.get("applicable") is not False and b.data.get("status") is not None and "Battery API" in f.ran:
+                    v = {k: f.readings[k].value for k in ("battery.design_mwh", "battery.full_mwh",
+                                                           "battery.remaining_mwh", "battery.voltage_mv",
+                                                           "battery.rate_mw", "battery.cycles", "battery.health_pct")
+                         if k in f.readings}
+                    if (v.get("battery.full_mwh") != snap["full"] or b.data["status"] != snap["status"]
+                            or f.ts - snap["ts"] >= 3600):
+                        ac = f.readings.get("battery.ac")
+                        rec.store.save_battery_snapshot(f.ts, {
+                            "design_mwh": v.get("battery.design_mwh"), "full_mwh": v.get("battery.full_mwh"),
+                            "remaining_mwh": v.get("battery.remaining_mwh"), "voltage_mv": v.get("battery.voltage_mv"),
+                            "rate_mw": v.get("battery.rate_mw"), "status": b.data["status"],
+                            "ac": None if ac is None else int(ac.value), "cycles": v.get("battery.cycles"),
+                            "health_pct": v.get("battery.health_pct")})
+                        rec.store.commit()
+                        snap.update(full=v.get("battery.full_mwh"), status=b.data["status"], ts=f.ts)
+                    rc = b.data.get("reference_check")
+                    if rc and not discrepancy_checked:
+                        if abs(rc["diff_pct"]) >= 1 and rec.store.meta_get("design_discrepancy_logged") != str(rc["detected_mwh"]):
+                            rec._emit(f.ts, {"type": "battery_design_discrepancy", "severity": "info",
+                                             "detail": {k: rc[k] for k in rc}})
+                            rec.store.meta_set("design_discrepancy_logged", rc["detected_mwh"])
+                            rec.store.commit()
+                        discrepancy_checked = True
+                if t0 - last_print >= args.print_every:
+                    output(summary_line(f))
+                    last_print = t0
+            except Exception as exc:
+                rec.error("monitor_tick", exc)
+                if isinstance(exc, sqlite3.Error) and rec.store:
+                    try:
+                        rec.store.rollback()
+                    except sqlite3.Error:
+                        pass
             time.sleep(max(0.0, cfg.sample_secs - (time.time() - t0)))
         reason = "monitor_finalizado"
     except KeyboardInterrupt:
         reason = "monitor_interrompido_ctrl_c"
+    except Exception as exc:
+        reason = "monitor_falha"
+        rec.error("monitor", exc)
     finally:
-        pipe.close()                                          # encerra a thread do poller (idempotente)
-    rec.shutdown(time.time(), reason)
-    print(f"Encerrado ({reason}). Banco: {root / 'Data' / 'notebookai.db'} | TXT: {root / 'Logs'}")
-    return 0
+        pipe.close()
+        rec.shutdown(time.time(), reason)
+    output(f"Encerrado ({reason}). Banco: {root / 'Data' / 'notebookai.db'} | TXT: {root / 'Logs'}")
+    return 1 if reason == "monitor_falha" else 0
 
 
 # ----------------------------------------------------------------------
@@ -592,7 +624,7 @@ def main(argv=None) -> int:
     g.add_argument("--list-sensors", action="store_true", help="lista todos os sensores do LibreHardwareMonitor")
     g.add_argument("--monitor", action="store_true", help="coleta continua gravando em SQLite/TXT")
     g.add_argument("--apps", action="store_true", help="tabela de aplicativos (aberto x causando carga)")
-    ap.add_argument("--root", default="NotebookAI_runtime", help="pasta de Data/Logs/Exports")
+    ap.add_argument("--root", default=str(default_root()), help="pasta de Data/Logs/Exports")
     ap.add_argument("--minutes", type=float, default=3, help="--monitor: duracao (0 = ate Ctrl+C)")
     ap.add_argument("--print-every", type=float, default=5, help="--monitor: segundos entre linhas")
     ap.add_argument("--seconds", type=float, default=60, help="--apps: duracao")

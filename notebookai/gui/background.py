@@ -4,14 +4,20 @@ import sys
 from pathlib import Path
 
 
-def _running(name: str, expected: Path) -> bool:
+def _running(name: str, expected: Path, root: Path | None = None) -> bool:
     import psutil
-    for proc in psutil.process_iter(["name", "exe"]):
+    for proc in psutil.process_iter(["name", "exe", "cmdline"]):
         try:
             if (proc.info["name"] or "").lower() == name.lower():
                 executable = proc.info["exe"]
-                if not executable or Path(executable).resolve() == expected.resolve():
-                    return True
+                if executable and Path(executable).resolve() != expected.resolve():
+                    continue
+                cmd = proc.info.get("cmdline") or []
+                if root is not None and "--root" in cmd:
+                    i = cmd.index("--root")
+                    if len(cmd) > i+1 and Path(cmd[i+1]).resolve() != root.resolve():
+                        continue
+                return True
         except (psutil.Error, OSError):
             continue
     return False
@@ -32,7 +38,7 @@ def ensure_installed(root: Path) -> dict:
                             (agent, "NotebookAIAgent.exe", ["--monitor", "--minutes", "0", "--root", str(root)])):
         if not exe.is_file():
             continue
-        if _running(name, exe):
+        if _running(name, exe, root if exe == agent else None):
             result["lhm" if exe == lhm else "agent"] = True
             continue
         try:

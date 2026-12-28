@@ -273,6 +273,22 @@ do {
 } while ((Get-Date) -lt $backgroundDeadline)
 if (-not $background.Count) { throw 'Instalacao nao iniciou o Agent em segundo plano.' }
 Write-Host "Agent ativo apos instalar: $($background.Count) processo(s)"
+$heartbeat = Join-Path $env:APPDATA 'NotebookAI\NotebookAI_runtime\agent-status.json'
+$heartbeatUntil = (Get-Date).AddSeconds(45)
+$heartbeatFresh = $false
+do {
+    if (Test-Path $heartbeat) {
+        $info = Get-Content -LiteralPath $heartbeat -Raw | ConvertFrom-Json
+        if ($info.pid -in @(Get-Process NotebookAIAgent -ErrorAction SilentlyContinue).Id -and
+            ((Get-Date) - (Get-Item -LiteralPath $heartbeat).LastWriteTime).TotalSeconds -lt 45) { $heartbeatFresh = $true; break }
+    }
+    Start-Sleep -Seconds 1
+} while ((Get-Date) -lt $heartbeatUntil)
+if (-not $heartbeatFresh) {
+    throw 'Agent nao escreveu heartbeat na pasta canonica.'
+}
+Write-Host 'Heartbeat do Agent e pasta canonica: OK'
+
 
 # Simula fechar a janela e reabrir o aplicativo depois de uma interrupcao da coleta.
 $background | Stop-Process -Force

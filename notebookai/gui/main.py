@@ -7,15 +7,7 @@ import sys
 from pathlib import Path
 
 
-def default_root() -> Path:
-    """Mesma pasta de dados que o Agent usa quando iniciado a partir da pasta do programa (NotebookAI_runtime)."""
-    env = os.environ.get("NOTEBOOKAI_ROOT")
-    if env:
-        return Path(env)
-    if getattr(sys, "frozen", False):
-        return Path(os.environ.get("APPDATA", str(Path.home()))) / "NotebookAI" / "NotebookAI_runtime"
-    base = Path(__file__).resolve().parents[1]
-    return base / "NotebookAI_runtime"
+from common.runtime import default_root
 
 
 def web_dir() -> Path:

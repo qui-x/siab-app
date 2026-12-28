@@ -2,7 +2,7 @@ name: NotebookAI long-duration log diagnostics
 
 on:
   push:
-    branches: [notebookai/diagnose-log-persistence]
+    branches: [notebookai/diagnose-log-persistence, notebookai/log-recovery-0.3.2]
     paths:
       - 'notebookai/**'
       - '.github/workflows/notebookai-log-diagnostics.yml'
@@ -29,7 +29,13 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONUTF8 = '1'
-          python tests/diagnose_log_persistence.py
+          python tests/test_logic.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/test_log_recovery.py
+      - name: Verify stuck-process watchdog on Windows
+        working-directory: notebookai
+        shell: pwsh
+        run: ./tests/test_watchdog_windows.ps1
       - name: Upload diagnostic report
         if: always()
         uses: actions/upload-artifact@v4
