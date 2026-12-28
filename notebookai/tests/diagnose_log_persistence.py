@@ -121,18 +121,31 @@ def record_fault(root, kind):
     else:
         raise ValueError(kind)
     old_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in preserved.glob("*.txt")}
+    # Use fresh OS processes, so abandoned SQLite handles cannot leak into the next attempt.
+    worker = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from agent.recorder import Recorder
+from agent.intervals import Sample
+from unittest.mock import patch
+t = float(sys.argv[3])
+try:
+    with patch('agent.recorder.time.time', return_value=t):
+        r = Recorder(Path(sys.argv[2]))
+    r.feed(Sample(t, {'cpu.util_pct': 20.0}, {'state.fg_app': 'A', 'state.ac': '1'}, {}))
+    r.shutdown(t + 60, 'attempt')
+    print('no error')
+except Exception as e:
+    print(f'{type(e).__name__}: {e}')
+    sys.exit(1)
+"""
     errors = []
     for attempt in range(2):
-        r = None
-        try:
-            r = new_rec(root, START + 5*86400 + attempt*86400)
-            r.feed(sample(START + 5*86400 + attempt*86400, 0))
-            r.shutdown(START + 5*86400 + attempt*86400 + 60, "attempt")
-            errors.append("no error")
-        except Exception as e:
-            errors.append(f"{type(e).__name__}: {e}")
-            if r:
-                r.store.db.close()
+        p = subprocess.run([sys.executable, "-c", worker, str(BASE), str(root),
+                            str(START + 5*86400 + attempt*86400)], capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=30)
+        errors.append({"exit": p.returncode, "output": (p.stdout+p.stderr).strip()})
     assert old_hashes == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in preserved.glob("*.txt")}
     return {"injected_fault": kind, "fresh_start_attempts": errors,
             "prior_txt_files_preserved": len(old_hashes)}
@@ -204,7 +217,21 @@ def real_windows_cli(root):
     assert all(a["exit"] == 0 and a["sqlite"] == "ok" and a["txt_days"] for a in attempts), attempts
     assert attempts[1]["intervals"] > attempts[0]["intervals"], attempts
     assert attempts[1]["txt_bytes"] > attempts[0]["txt_bytes"], attempts
-    return attempts
+    # Actual CLI launched from a stand-in installation directory, as the scheduled VBS does:
+    # without --root, a separate NotebookAI_runtime is generated rather than appdata.
+    install = root.parent / "mock-install-directory"
+    install.mkdir()
+    p = subprocess.run([sys.executable, str(BASE/"NotebookAIAgent.py"), "--monitor", "--minutes", "0.08"],
+                       cwd=install, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    alternate = install / "NotebookAI_runtime"
+    wrong = snapshot(alternate)
+    unchanged = snapshot(root)
+    assert p.returncode == 0 and wrong["intervals"] >= 1 and wrong["txt_days"], (p.returncode, p.stdout, p.stderr, wrong)
+    assert unchanged["intervals"] == attempts[-1]["intervals"], unchanged
+    return {"correct_root_attempts": attempts,
+            "launch_without_root": {"exit": p.returncode, "alternate_txt_days": len(wrong["txt_days"]),
+                                    "alternate_intervals": wrong["intervals"],
+                                    "configured_root_intervals_unchanged": unchanged["intervals"]}}
 
 def main():
     failures = []
