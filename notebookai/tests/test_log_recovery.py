@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 
 from diagnose_log_persistence import (BASE, START, day, normal, snapshot, new_rec, sample, abrupt_restart)
 from agent.txtlog import DailyLog
@@ -54,7 +55,7 @@ def corrupt_sqlite(root):
 
 
 def outbox_count(root):
-    with sqlite3.connect(root/"Data"/"notebookai.db") as db:
+    with closing(sqlite3.connect(root/"Data"/"notebookai.db")) as db:
         return db.execute("SELECT COUNT(*) FROM txt_outbox").fetchone()[0]
 
 
@@ -130,6 +131,7 @@ def legacy_missing_txt(root):
 def heartbeat(root):
     r = new_rec(root, START)
     r.feed(sample(START+60,60))
+    r._status(START+60, force=True)
     status = json.loads((root/"agent-status.json").read_text())
     assert status["pid"] == os.getpid() and status["last_sample"] == START+60 and status["db_ok"]
     r.shutdown(START+120,"heartbeat_test")

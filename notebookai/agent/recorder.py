@@ -24,7 +24,8 @@ class Recorder:
         self.engine = IntervalEngine(self.cfg)
         self.det = EventDetector(self.cfg)
         self._last_flush = time.time()
-        self._last_status = 0.0
+        self._last_status = -1e20
+        self._needs_retry = True
         self._last_error_at = {}
         self._last_error = ""
         self._memory = {}
@@ -75,6 +76,7 @@ class Recorder:
     def _queue(self, record):
         key = f"{time.time_ns():020d}-{uuid.uuid4().hex}"
         self._memory[key] = record
+        self._needs_retry = True
         self._spool_memory()
 
     def _spool_memory(self):
@@ -110,6 +112,7 @@ class Recorder:
             self.on_event(ts, e)
 
     def _flush(self):
+        self._needs_retry = True
         self._spool_memory()
         if not self._ensure_store():
             self._db_ok = False
@@ -169,6 +172,7 @@ class Recorder:
                 store.commit()
             self._backlog = store.outbox_count()
             self._txt_ok = self._txt_ok and self._backlog == 0
+            self._needs_retry = bool(self._memory or self._backlog or any(self.spool.glob("*.json")))
         except (OSError, sqlite3.Error) as exc:
             self._txt_ok = False
             self.error("txt_export", exc)
@@ -178,9 +182,10 @@ class Recorder:
                 self.error("sqlite_rollback", rollback_error)
 
     def _status(self, ts, force=False):
-        if not force and 0 <= ts - self._last_status < 30:
+        now = time.monotonic()
+        if not force and now - self._last_status < 30:
             return
-        self._last_status = ts
+        self._last_status = now
         try:
             data = {"pid": os.getpid(), "root": str(self.root), "heartbeat": time.time(),
                     "last_sample": self._last_sample, "db_ok": self._db_ok, "txt_ok": self._txt_ok,
@@ -202,7 +207,7 @@ class Recorder:
         self._persist(closed)
         for e in events:
             self._emit(s.ts, e)
-        if closed or events or not 0 <= s.ts - self._last_flush < self.cfg.flush_secs:
+        if closed or events or (self._needs_retry and not 0 <= s.ts - self._last_flush < self.cfg.flush_secs):
             self._flush()
             self._last_flush = s.ts
         self._status(s.ts)
